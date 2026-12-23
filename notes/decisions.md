@@ -173,3 +173,39 @@ the linear model's CV for review. The test set isn't run until a model is final.
 - **LightGBM trains on out-of-fold residuals by race**: each race's residuals from a linear
   model fitted without that race, as if it were unseen. In-sample residuals already have the
   race's own slope removed, which a new race won't have.
+
+## 2026-12-23: Compound gaps for the simulator (Phase 2 plan, after LightGBM)
+
+Approved: a documented prior, an in-race update, and a sensitivity range in every strategy
+answer. No practice-session data.
+- Pirelli deltas: record for each whether it is one-lap or race pace. One-lap deltas are
+  never used as race-pace gaps without saying so. First count how many previews publish
+  numbers; if few do, one stated range for all races.
+- The signed stop residuals suggest hard vs medium is small in race pace. The soft result
+  (+0.17s, slower than medium) is backwards and likely confounded by when softs are run, so
+  it is not used as a prior.
+- The in-race gap update is validated in CV before the simulator uses it, and dropped if it
+  doesn't beat the prior alone.
+
+## 2026-12-23: LightGBM, one time-boxed attempt (rules fixed before running)
+
+- Base model: "linear, no compound" with pooled race slopes. Race ridge tested once at 300,
+  1,000 and 3,000 (picked by CV on all stop steps, as before), then fixed. Pooling is mixed:
+  better on stops, slightly worse on absolute (+0.008, better in 10 of 34 races).
+- Target: out-of-fold residuals by race, nested. Inside each outer fold, each training race's
+  residuals come from a base model fitted without that race and without the outer held-out
+  race. Each driver-within-race mean is removed from the target, so the model learns wear and
+  stop shape, not base pace.
+- Features, all known at the lap or before the race: tyre age, tyre age at stint start, race
+  fraction, race length, stint number, S/M/H label, C-number (C5 pooled with C4), track and air
+  temperature at the race start, and the base model's pre-race race slope for that race (its
+  track prior). No driver, team, race or track IDs.
+- 12 settings, fixed: num_leaves 7 or 31, min_child_samples 100 or 500, 100, 300 or 1,000
+  trees, learning rate 0.03, L2 1.0. The setting is picked by CV on the sum of mean stop-step
+  and mean pre-race degradation MAE. Picking the best of 12 on the same CV flatters LightGBM,
+  so the rule below is slightly lenient.
+- Win rule: LightGBM replaces linear only if it improves both stop step and pre-race
+  degradation by more than 2 SE each (paired by race), in at least 60% of races each, and
+  doesn't make absolute worse by more than 1 SE. Otherwise linear is final. No extra variants
+  afterwards.
+- Check that the total predicted wear curves are sensible.
