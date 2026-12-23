@@ -45,15 +45,15 @@ The simulator replays a race from 25% or 50% distance with the actual stops and 
 (hindsight mode), and is checked against two baselines with the same information: the
 order and gaps at the cut carried forward, and each car's recent median lap ("pace-only").
 
-- It beats carry-forward clearly: finishing position error 1.48 vs 1.92 places, finish gap
-  error 13.9s vs 23.1s.
-- **It doesn't beat pace-only by our rule (more than 2 SE, in at least 60% of races) on finish
-  gap error**: 13.9s vs 14.8s, 1.8 SE, better in 17 of 31 races. It does on finishing
-  position (1.48 vs 1.66, better in 23 of 31). The tyre model is kept anyway, because
-  pace-only has no tyre wear and can't compare strategies.
-- A first traffic model (passing and holding) made the replay worse, not better. The likely
-  causes are a pass rule that holds faster cars indefinitely and traffic still counted in the
-  drivers' pace estimates.
+- With traffic-corrected driver pace and a simple passing model, the replay beats both
+  baselines by our rule (more than 2 SE, in at least 60% of races): finishing position
+  error 1.42 vs 1.67 places for pace-only (better in 26 of 31 races), finish gap error 12.5s
+  vs 14.7s (27 of 31). Carry-forward is 1.92 places and 23.1s.
+- Most of that gain comes from taking the time lost in traffic out of each driver's pace
+  estimate. The passing model itself under-predicts overtaking by about 44% (507 predicted
+  vs 904 real passes in held-out races), so track-position answers are still rough.
+- Without the traffic correction, the replay didn't beat pace-only on finish gap error
+  (13.9s vs 14.8s, 1.8 SE).
 
 ## Data
 

@@ -774,3 +774,49 @@ damage), São Paulo 2023 (25s, from 11s in stage A: Pérez, Tsunoda, Gasly, Stro
 2023 (23s; Alonso -62s, incident and penalty), Austria 2023 (21s; Stroll +58s, Russell +49s).
 
 The one allowed A2 fix attempt has not been used; it is proposed for review first.
+
+## 2026-12-23: Stage A2 fix attempt: PASS, becomes the simulator base
+
+Setup: the one allowed A2 fix, fixed in `notes/decisions.md` before running (commit 8c9b0ac):
+cumulative pass rule + driver offsets from all usable pre-cut laps with fitted traffic costs
+taken off. Time-based VSC, fixed tyre model, everything fitted without the replayed race,
+same 31 dry training races and rule. Run once (`scripts/phase2_stage_a2_fix.py`, tables in
+`notes/phase2_stage_a2_fix.md`).
+
+**Component checks (leave one race out, before the replay run).**
+- Traffic costs per fold: within 1s +0.320s (folds 0.305-0.329), 1-2s +0.157s (0.148-0.161).
+  Held-out residual MAE after lap and driver effects: 0.3318 with the costs taken off vs 0.3408
+  without, -0.0090 ± 0.0015, better in 27 of 31 races.
+- Pass rules on the 2,600 actual following episodes (904 real passes): the cumulative rule
+  predicts 507 passes (308 in episodes where one happened), against 217 (186) for the old
+  P >= 0.5 rule. Per-race count error -12.8 vs -22.2. Better, but it still under-predicts
+  passing by about 44%.
+
+| A2 fix vs | Position MAE: fix / baseline, diff (SE), median, better | Finish gap MAE (s): fix / baseline, diff (SE), median, better |
+|---|---|---|
+| Pace-only | 1.42 / 1.67, -0.250 (0.051), -0.200, 26/31 **pass** | 12.45 / 14.74, -2.29 (0.48), -1.69, 27/31 **pass** |
+| Carry-forward | 1.42 / 1.92, -0.494 (0.101), -0.450, 25/31 **pass** | 12.45 / 23.14, -10.69 (2.46), -12.61, 28/31 **pass** |
+| Fixed stage A | 1.42 / 1.48, -0.057 (0.033), 19/31 | 12.45 / 13.86, -1.41 (0.43), 27/31 |
+
+Diagnostics, one change at a time from fixed stage A with time-based VSC (explanation only):
+
+| Change | Position diff (SE), better | Finish gap diff (SE), better | Traffic-share slope |
+|---|---|---|---|
+| None (fixed stage A, time-based VSC) | | | 16.0s |
+| Costed offsets alone | -0.046 (0.026), 15/31 | -1.25 (0.43), 23/31 | 6.3s |
+| Cumulative traffic alone | -0.041 (0.031), 17/31 | +0.30 (0.18), 11/31 | 16.7s |
+| Both (A2 fix) | -0.067 (0.032), 21/31 | -1.30 (0.37), 27/31 | 7.5s |
+
+- Most of the finish-gap gain comes from the traffic-costed offsets, which halve the bias
+  against cars that start in traffic (slope 16.0s to 7.5s; within-race correlation 0.31 to
+  0.15).
+- The traffic simulation on its own still slightly hurts finish gap (+0.30s), and adds a
+  little on position. Combined with the costed offsets it is level on gap with offsets alone
+  (12.45 vs 12.51s) and best on position. Its pass rule under-predicts passing, so the traffic
+  model is weak, even though the combined replay passes.
+
+Worst races (A2 fix finish gap error): Bahrain 2023 43s (traffic-bound midfield: Gasly +69s,
+Bottas +55s, Tsunoda +55s, still too slow), Monaco 2024 30s (cruising leaders against
+Hamilton's and Verstappen's fresh tyres, +77s/+69s), Hungary 2024 25s (Pérez +64s, Russell
++60s), Singapore 2023 23s (Alonso, Hülkenberg and Zhou incidents and penalties), Qatar 2023
+16s, Australia 2024 14s.

@@ -362,3 +362,9 @@ are explanation only.
   even if a diagnostic variant looks better. RESULTS.md and README will say the simulator
   doesn't model traffic, so its undercut and track-position answers are limited. No more A2
   attempts in v1.
+- **A2 fix result (2026-12-23): PASS** (position -0.250 ± 0.051, 26/31; finish gap -2.29 ±
+  0.48, 27/31, against pace-only; both pass against carry-forward too). Per the rule decided
+  before scoring, the A2 fix is the simulator's base: fixed tyre model, traffic-costed
+  offsets, cumulative pass rule with holding, time-based VSC. Known weakness: the pass rule
+  under-predicts passing (507 vs 904 real passes in held-out episodes), and most of the gain
+  is from the offsets.
