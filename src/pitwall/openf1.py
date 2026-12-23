@@ -147,6 +147,7 @@ def load_results(year: int, round_number: int) -> pd.DataFrame:
             "Team": raw["Constructor.name"],
             "Status": raw["status"],
             "TotalTimeSeconds": pd.to_numeric(raw["Time.millis"]) / 1000,
+            "Laps": pd.to_numeric(raw["laps"]).astype(int),
         }
     )
     return results.sort_values("Position", ignore_index=True)

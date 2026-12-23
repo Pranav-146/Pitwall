@@ -75,6 +75,7 @@ def build_lap_table(races: list[dict]) -> pd.DataFrame:
         weather = start_weather(load_weather(int(key)), laps["LapStart"].min())
         frames.append(
             laps.assign(
+                TotalLaps=laps.attrs["official_laps"],  # the official race distance
                 Year=race["year"],
                 Round=race["round"],
                 Track=race["race"],
@@ -84,14 +85,14 @@ def build_lap_table(races: list[dict]) -> pd.DataFrame:
         )
     table = pd.concat(frames, ignore_index=True)
     table = table.merge(_allocation(), on=["Year", "Round", "Compound"], how="left")
-    table["TotalLaps"] = table.groupby("RaceId")["LapNumber"].transform("max")
     table = table.sort_values(["RaceId", "DriverNumber", "LapNumber"], ignore_index=True)
 
     table["is_slow_trailing"] = slow_trailing(table)
     timed = table["LapTimeSeconds"].notna()
     dry = table["Compound"].isin(DRY_COMPOUNDS)
-    table["input_ok"] = timed & dry & ~table[CAUSAL_FLAGS + ["is_slow_trailing"]].any(axis=1)
-    table["score_ok"] = timed & dry & ~table[FLAG_COLUMNS].any(axis=1)
+    restored = table["is_restored"].fillna(False).astype(bool)  # laps restored from Jolpica: not model inputs
+    table["input_ok"] = timed & dry & ~restored & ~table[CAUSAL_FLAGS + ["is_slow_trailing"]].any(axis=1)
+    table["score_ok"] = timed & dry & ~restored & ~table[FLAG_COLUMNS].any(axis=1)
     table["rain_ok"] = ~table["is_rain_reported"]
     return table
 
@@ -100,7 +101,12 @@ def load_lap_table(group: str, refresh: bool = False) -> pd.DataFrame:
     """Lap table for a split group, cached. Never call with "test" before final scoring."""
     path = CACHE_DIR / f"laps_{group}.parquet"
     if path.exists() and not refresh:
-        return pd.read_parquet(path)
+        table = pd.read_parquet(path)
+        if "is_restored" not in table.columns:
+            raise RuntimeError(
+                f"{path} predates the lap-count correction (2026-12-23); rebuild it with refresh=True"
+            )
+        return table
     table = build_lap_table(load_splits()[group])
     path.parent.mkdir(parents=True, exist_ok=True)
     table.to_parquet(path, index=False)

@@ -73,7 +73,7 @@ def fake_race(monkeypatch):
         "compound": "SOFT",
     }
     laps = pd.DataFrame({"driver_number": 1, "lap_number": range(1, 51), "lap_duration": 90.0})
-    results = pd.DataFrame({"DriverNumber": [1], "DriverId": ["max"], "Status": ["Finished"]})
+    results = pd.DataFrame({"DriverNumber": [1], "DriverId": ["max"], "Status": ["Finished"], "Laps": [50]})
     calendar = pd.DataFrame(
         {
             "Round": [1],
@@ -94,7 +94,9 @@ def fake_race(monkeypatch):
     monkeypatch.setattr(
         quality,
         "flag_race",
-        lambda year, round_number, key: pd.DataFrame({"Compound": [race["compound"]], "Key": [key]}),
+        lambda year, round_number, key: pd.DataFrame(
+            {"Compound": [race["compound"]], "Key": [key], "DriverNumber": [1], "LapNumber": [50], "LapTimeSeconds": [90.0]}
+        ),
     )
     return race
 

@@ -10,10 +10,11 @@ from dataclasses import dataclass, field
 
 import pandas as pd
 
-from pitwall.cleaning import FLAG_COLUMNS, WET_COMPOUNDS, flag_laps, red_flag_periods
+from pitwall.cleaning import FLAG_COLUMNS, WET_COMPOUNDS, align_to_classification, flag_laps, red_flag_periods
 from pitwall.data import REPO_ROOT
 from pitwall.openf1 import (
     MissingTable,
+    load_jolpica_laps,
     load_jolpica_pits,
     load_laps,
     load_race_control,
@@ -167,7 +168,25 @@ def load_model_laps(year: int, round_number: int) -> pd.DataFrame:
     unknown = set(laps["Compound"]) - KNOWN_COMPOUNDS
     if unknown:
         raise QuarantinedRace(f"{year} {race}: compound labels {unknown} reached the model")
-    return laps
+    return classification_laps(laps, year, round_number)
+
+
+def classification_laps(laps: pd.DataFrame, year: int, round_number: int) -> pd.DataFrame:
+    """Laps aligned with the official classification (`cleaning.align_to_classification`):
+    trailing untimed rows dropped, a lost final lap restored from Jolpica's lap times, and
+    the official race distance in `attrs["official_laps"]`."""
+    results = load_results(year, round_number)
+    official = results.set_index("DriverNumber")["Laps"]
+    # Jolpica's lap times are only needed when a car's timed rows stop one lap short.
+    timed_last = laps[laps["LapTimeSeconds"].notna()].groupby("DriverNumber")["LapNumber"].max()
+    short = (timed_last == official.reindex(timed_last.index) - 1).any()
+    jolpica = pd.Series(dtype=float)
+    if short:
+        j = load_jolpica_laps(year, round_number).merge(results[["DriverId", "DriverNumber"]], on="DriverId")
+        jolpica = j.set_index(["DriverNumber", "LapNumber"])["JolpicaSeconds"]
+    out = align_to_classification(laps, official, jolpica)
+    out.attrs["official_laps"] = int(official.max())
+    return out
 
 
 def compound_pace_gaps(

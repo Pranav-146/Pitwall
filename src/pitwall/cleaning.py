@@ -167,3 +167,58 @@ def flag_laps(
     flagged["is_wet"] = flagged["Compound"].isin(WET_COMPOUNDS)
     flagged["is_rain_reported"] = _during(_confirmed_rain(weather), start, end)
     return flagged
+
+
+RESTORE_MATCH_SECONDS = 0.005  # OpenF1 and Jolpica lap times agree to the millisecond
+
+
+def align_to_classification(laps: pd.DataFrame, official: pd.Series, jolpica: pd.Series) -> pd.DataFrame:
+    """Make each car's laps agree with the official classification.
+
+    `official`: laps completed per DriverNumber (Jolpica results). `jolpica`: lap times from
+    Jolpica, indexed by (DriverNumber, LapNumber).
+
+    1. Drop untimed rows past a car's official lap count (OpenF1 adds a row after the
+       chequered flag). Timed rows are never dropped.
+    2. Restore a missing final lap only when a source gives it: the car's last row is lap
+       L - 1 of its official L, and that row's time equals Jolpica's lap L while Jolpica's
+       lap L - 1 differs (OpenF1 put lap L's time on lap L - 1's row and lost a lap). Then
+       lap L - 1 gets Jolpica's L - 1 time and a lap L row is added, starting when lap L - 1
+       ends, with Jolpica's L time, the same stint and the tyre one lap older. Both rows are
+       marked `is_restored` and are kept out of model inputs and scoring.
+    The applied changes are in `out.attrs["corrections"]`.
+    """
+    laps = laps.sort_values(["DriverNumber", "LapNumber"]).copy()
+    laps["is_restored"] = False
+    cap = laps["DriverNumber"].map(official)
+    trailing = (laps["LapNumber"] > cap) & laps["LapTimeSeconds"].isna()
+    log = [{"kind": "dropped_trailing_row", "driver_number": int(d), "lap": int(l)}
+           for d, l in zip(laps.loc[trailing, "DriverNumber"], laps.loc[trailing, "LapNumber"])]
+    laps = laps[~trailing]
+    added = []
+    for car, rows in laps.groupby("DriverNumber"):
+        total = int(official.get(car, 0))
+        if total < 2 or rows["LapNumber"].max() != total - 1 or total in set(rows["LapNumber"]):
+            continue
+        last = rows[rows["LapNumber"] == total - 1].iloc[0]
+        j_prev, j_last = jolpica.get((car, total - 1)), jolpica.get((car, total))
+        if j_prev is None or j_last is None or pd.isna(last["LapTimeSeconds"]):
+            continue
+        if abs(last["LapTimeSeconds"] - j_last) > RESTORE_MATCH_SECONDS or abs(last["LapTimeSeconds"] - j_prev) <= RESTORE_MATCH_SECONDS:
+            continue
+        idx = last.name
+        laps.loc[idx, "LapTimeSeconds"] = j_prev
+        laps.loc[idx, "is_restored"] = True
+        new = last.copy()
+        new["LapNumber"] = total
+        new["LapStart"] = last["LapStart"] + pd.Timedelta(seconds=float(j_prev))
+        new["LapTimeSeconds"] = j_last
+        new["TyreLife"] = last["TyreLife"] + 1
+        new["PitIn"], new["PitOut"], new["is_restored"] = False, False, True
+        added.append(new)
+        log.append({"kind": "restored_final_lap", "driver_number": int(car), "lap": total})
+    if added:
+        laps = pd.concat([laps, pd.DataFrame(added)], ignore_index=True)
+    out = laps.sort_values(["DriverNumber", "LapNumber"], ignore_index=True)
+    out.attrs["corrections"] = log
+    return out
