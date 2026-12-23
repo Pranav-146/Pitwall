@@ -31,12 +31,12 @@ warnings.filterwarnings("ignore")
 DATA = REPO_ROOT / "data" / "processed"
 # Outputs are on the corrected training table (lap-count correction, 2026-12-23). The runs on the
 # original table are kept, for reference only, as *_original files.
-FOLDS = DATA / f"phase2_stage_b_folds.pkl"
-CHECKS = DATA / f"phase2_stage_b_checks.pkl"
-RUN = DATA / f"phase2_stage_b_run.pkl"
+FOLDS = DATA / "phase2_stage_b_folds.pkl"
+CHECKS = DATA / "phase2_stage_b_checks.pkl"
+RUN = DATA / "phase2_stage_b_run.pkl"
 FIRST_RUN = DATA / "phase2_stage_b_run_original.pkl"  # the passing gate was decided on this run (original table)
-REPORT = REPO_ROOT / "notes" / f"phase2_stage_b_result.md"
-FIGURE = REPO_ROOT / "notes" / "figures" / f"phase2_stage_b_pit.png"
+REPORT = REPO_ROOT / "notes" / "phase2_stage_b_result.md"
+FIGURE = REPO_ROOT / "notes" / "figures" / "phase2_stage_b_pit.png"
 RUNS = 1000
 NOISE_DRAWS = 1000
 PASS_TOL, COUNT_PIT_TOL = 0.15, 0.10
@@ -614,9 +614,9 @@ def report(chk, out, title="Phase 2 stage B: Monte Carlo, hindsight mode", check
 
 # --- Stage B fix: offset shrinkage and race-level pit loss ----------------------------------
 
-FIX_CHECKS = DATA / f"phase2_stage_b_fix_checks.pkl"
-FIX_RUN = DATA / f"phase2_stage_b_fix_run.pkl"
-FIX_REPORT = REPO_ROOT / "notes" / f"phase2_stage_b_fix_result.md"
+FIX_CHECKS = DATA / "phase2_stage_b_fix_checks.pkl"
+FIX_RUN = DATA / "phase2_stage_b_fix_run.pkl"
+FIX_REPORT = REPO_ROOT / "notes" / "phase2_stage_b_fix_result.md"
 SHIFT_DIAG = DATA / "phase2_stage_b_shift_diagnostic.parquet"
 NO_PASSING = tuple(c for c in mc.COMPONENTS if c != "passing")
 
@@ -770,7 +770,7 @@ def fix_main(table, report_only=False):
         FIX_RUN.write_bytes(pickle.dumps(out))
     out = {**out, "gate_from_first": True}
     global FIGURE
-    FIGURE = REPO_ROOT / "notes" / "figures" / f"phase2_stage_b_fix_pit.png"
+    FIGURE = REPO_ROOT / "notes" / "figures" / "phase2_stage_b_fix_pit.png"
     text, ok, cars, gaps = report(chk, out, "Phase 2 stage B fix: offset shrinkage and race-level pit loss",
                                   check_lines=fix_check_lines(fx))
     FIX_REPORT.write_text(text, encoding="utf-8")

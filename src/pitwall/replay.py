@@ -26,6 +26,39 @@ PLAN_COLUMNS = [
 NEUTRAL = ("SC", "VSC", "RESTART")
 SHRINK = 10000.0
 FINAL_MODEL = dict(compounds="none", quadratic=True, include_rain=False, race_ridge=3000.0, track_weight=1.0)
+COMPOUND_STEP = {"HARD": 1, "MEDIUM": 0, "SOFT": -1}  # steps from medium, softer = negative
+
+
+@dataclass(frozen=True)
+class Compounds:
+    """Compound assumptions (Phase 2 plan sections 6 and 7). The Phase 1 curve is anchored at
+    medium: hard wears fitted / m, soft fitted x m. Fresh-tyre pace: `gap` s/lap per
+    hard/medium/soft step, softer faster. `wear_scale` multiplies every compound's wear;
+    `fuel_only` drops tyre wear (the fuel/evolution trend alone). Offsets are fitted against
+    the adjusted curve, so a gap or multiplier counts only relative to the compound a driver ran
+    before the cut. The default changes nothing."""
+    m: float = 1.0
+    gap: float = 0.0
+    wear_scale: float = 1.0
+    fuel_only: bool = False
+
+    def factor(self, compound) -> float:
+        if self.fuel_only:
+            return 0.0
+        step = COMPOUND_STEP.get(compound)
+        return self.wear_scale * (1.0 if step is None else self.m ** (-step))
+
+    def pace(self, compound) -> float:
+        return self.gap * COMPOUND_STEP.get(compound, 0)
+
+    @property
+    def neutral(self) -> bool:
+        return self == Compounds()
+
+
+def scale_wear(wear: np.ndarray, factor: float) -> np.ndarray:
+    """Wear over ages 0.. scaled by `factor` about its age-0 value (unchanged at 1)."""
+    return wear if factor == 1.0 else wear[0] + factor * (wear - wear[0])
 
 
 # --- Timeline -------------------------------------------------------------------------------
@@ -366,9 +399,10 @@ def _plan(laps: pd.DataFrame, cut: int, cars: list[int]) -> pd.DataFrame:
     return pd.concat(frames, ignore_index=True)
 
 
-def monotone_wear(model: Linear, laps: pd.DataFrame, g: float) -> pd.Series:
+def monotone_wear(model: Linear, laps: pd.DataFrame, g: float, compounds: Compounds | None = None) -> pd.Series:
     """The model's wear plus g * age, made non-decreasing in tyre age: at each age, the running
-    maximum of that wear over ages 0..age. Fuel trend not included."""
+    maximum of that wear over ages 0..age. Fuel trend not included. With `compounds`, each
+    compound's wear (with the update) is first scaled by its factor."""
     keys = ["RaceId", "Track", "Compound", "CNumber"]
     combos = laps[keys].drop_duplicates()
     top = int(laps["TyreLife"].max())
@@ -377,6 +411,8 @@ def monotone_wear(model: Linear, laps: pd.DataFrame, g: float) -> pd.Series:
     for combo in combos.itertuples(index=False):
         grid = pd.DataFrame({k: [v] * len(ages) for k, v in zip(keys, combo)}).assign(TyreLife=ages)
         wear = (model.wear(grid) + g * ages).to_numpy()
+        if compounds is not None:
+            wear = scale_wear(wear, compounds.factor(combo[2]))
         lookup = pd.Series(np.maximum.accumulate(wear), index=ages)
         rows = np.ones(len(laps), dtype=bool)
         for k, v in zip(keys, combo):
@@ -426,14 +462,15 @@ def _driver_level(resid: pd.Series, laps: pd.DataFrame, cut: int, offsets: str, 
 
 def lap_predictions(laps: pd.DataFrame, cut: int, model: Linear, pace: str = "model",
                     monotone: bool = False, offsets: str = "all", dirty_air: float = 0.0,
-                    costs: tuple[float, float] = (0.0, 0.0)) -> pd.Series:
+                    costs: tuple[float, float] = (0.0, 0.0), compounds: Compounds | None = None) -> pd.Series:
     """Green-flag lap time for every row of `laps` (whose rows from the cut on hold PLAN_COLUMNS
     only). pace="model": Phase 1 curve with the in-race wear update and offsets from laps before
     the cut; with `monotone`, total wear (after the update) never falls as tyre age rises, and
     the offsets are fitted against that curve. pace="median": each driver's median usable lap
     before the cut. offsets="clean": offsets (or medians) from clean-air laps (see
     `_driver_level`). offsets="costed": all usable laps before the cut, each with its fitted
-    traffic cost (`costs`, for laps within 1s and 1-2s of the car ahead) taken off."""
+    traffic cost (`costs`, for laps within 1s and 1-2s of the car ahead) taken off.
+    `compounds` (monotone only): wear factors and pace gaps by compound, see `Compounds`."""
     before = laps[ev.usable(laps) & (laps["LapNumber"] < cut)]
     if pace == "median":
         if offsets == "all":
@@ -456,7 +493,9 @@ def lap_predictions(laps: pd.DataFrame, cut: int, model: Linear, pace: str = "mo
     shifted = curve + g * laps["TyreLife"].astype(float)
     if monotone:
         fuel = model.fuel_seconds * laps["LapNumber"] / laps["TotalLaps"]
-        shifted = monotone_wear(model, laps, g) - fuel
+        shifted = monotone_wear(model, laps, g, compounds) - fuel
+        if compounds is not None and compounds.gap != 0.0:
+            shifted = shifted + laps["Compound"].map(compounds.pace).fillna(0.0)
     if offsets == "all":
         priors = pd.DataFrame({"Driver": pd.Series(dtype=object), "Prior": pd.Series(dtype=float)})
         pred = absolute_predictions(laps, shifted, cut, priors, 0.0)
@@ -474,7 +513,8 @@ def _overlap(start: np.ndarray, end: np.ndarray, periods: list[tuple[float, floa
 
 def replay_inputs(laps: pd.DataFrame, cut: int, model: Linear | None, comps: Components, timeline: pd.Series,
                   pace: str = "model", monotone: bool = False, offsets: str = "all",
-                  traffic: "Traffic | None" = None, vsc_periods: list | None = None) -> dict:
+                  traffic: "Traffic | None" = None, vsc_periods: list | None = None,
+                  compounds: Compounds | None = None) -> dict:
     """Everything the replay loop needs, as lap x car grids (see `replay`)."""
     laps = laps.sort_values(["DriverNumber", "LapNumber"])
     at_cut = laps[(laps["LapNumber"] == cut) & laps["LapStart"].notna()]
@@ -486,7 +526,7 @@ def replay_inputs(laps: pd.DataFrame, cut: int, model: Linear | None, comps: Com
     frame = pd.concat([known, _plan(laps, cut, cars)], ignore_index=True)
     dirty = traffic.dirty_air if traffic is not None else 0.0
     costs = tuple(traffic.costs) if traffic is not None else (0.0, 0.0)
-    green = lap_predictions(frame, cut, model, pace, monotone, offsets, dirty, costs)
+    green = lap_predictions(frame, cut, model, pace, monotone, offsets, dirty, costs, compounds)
     future = frame[frame["LapNumber"] >= cut].assign(Green=green)
     red = [l for l in timeline.index[timeline == "RED"] if l >= cut]
     last = (min(red) - 1) if red else int(laps["TotalLaps"].iloc[0])

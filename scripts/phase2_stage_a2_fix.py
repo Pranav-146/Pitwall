@@ -33,7 +33,7 @@ DATA = REPO_ROOT / "data" / "processed"
 # Outputs are on the corrected training table (lap-count correction, 2026-12-23). The run on the
 # original table is kept, for reference only, as *_original files.
 OUT, CARS_OUT, CHECKS_OUT = (DATA / f"phase2_stage_a2_fix{s}.parquet" for s in ("", "_cars", "_checks"))
-REPORT = REPO_ROOT / "notes" / f"phase2_stage_a2_fix.md"
+REPORT = REPO_ROOT / "notes" / "phase2_stage_a2_fix.md"
 FIX = "A2 fix"
 # name: (pace, monotone, offsets, traffic, time-based VSC)
 VARIANTS = {

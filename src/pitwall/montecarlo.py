@@ -29,6 +29,8 @@ NOISE_KINDS = ("GREEN", "VSC")  # leader-lap statuses that get lap noise
 MIN_POST_LAPS = 5
 LEVELS = (0.5, 0.8, 0.95)
 PRE_DRAWS = 2000
+DRAWS = ("stint", "lap")  # stage B: noise per stint, pit residual per lap; stage C: per car by lap, per stop
+MAX_STOPS = 8  # pit residuals drawn per run for each car's 1st..8th stop after the cut ("lap" draws)
 
 
 def _seed(seed, *extra) -> list[int]:
@@ -141,10 +143,19 @@ def post_cut_fit(e: np.ndarray, codes: np.ndarray, age: np.ndarray, min_laps: in
 # --- Simulation -----------------------------------------------------------------------------
 
 def prepare(laps: pd.DataFrame, cut: int, model, comps: rp.Components, timeline: pd.Series, traffic: rp.Traffic,
-            vsc_periods: list | None, spread: Spread, seed=0) -> dict:
+            vsc_periods: list | None, spread: Spread, seed=0, compounds: rp.Compounds | None = None,
+            draws: str = "stint") -> dict:
     """The A2 replay's inputs plus what the random components need: tyre-age and wear grids
-    for the slope shift, the noise layout and mask, and each car's pre-cut offset error."""
-    inp = rp.replay_inputs(laps, cut, model, comps, timeline, "model", True, "costed", traffic, vsc_periods)
+    for the slope shift, the noise layout and mask, and each car's pre-cut offset error.
+
+    `compounds`: stage C compound assumptions (`rp.Compounds`; None = the Phase 1 curve).
+    `draws="lap"` (stage C): each car's lap noise is one window over the laps from the cut,
+    by lap number, and pit residuals attach to a car's 1st, 2nd... stop after the cut, so a
+    plan that moves a stop keeps every draw. `draws="stint"` is stage B."""
+    if draws not in DRAWS:
+        raise ValueError(draws)
+    inp = rp.replay_inputs(laps, cut, model, comps, timeline, "model", True, "costed", traffic, vsc_periods,
+                           compounds)
     frame, future, cars = inp["frame"], inp["future"], inp["cars"]
     lap_index = inp["grids"]["Base"].index
 
@@ -156,11 +167,13 @@ def prepare(laps: pd.DataFrame, cut: int, model, comps: rp.Components, timeline:
     ages = np.arange(0, int(frame["TyreLife"].max()) + 1)
     combo_key = future[keys].astype(str).agg("|".join, axis=1)
     codes, uniques = pd.factorize(combo_key)
-    wear = []
+    wear, factor = [], []
     for u in uniques:
         row = future.loc[combo_key == u, keys].iloc[0]
         grid = pd.DataFrame({k: [row[k]] * len(ages) for k in keys}).assign(TyreLife=ages)
-        wear.append((model.wear(grid) + g * ages).to_numpy())
+        f = 1.0 if compounds is None else compounds.factor(row["Compound"])
+        wear.append(rp.scale_wear((model.wear(grid) + g * ages).to_numpy(), f))
+        factor.append(f)
 
     def grid(values):
         return (pd.DataFrame({"DriverNumber": future["DriverNumber"], "LapNumber": future["LapNumber"], "V": values})
@@ -169,11 +182,15 @@ def prepare(laps: pd.DataFrame, cut: int, model, comps: rp.Components, timeline:
     kind = future["LapNumber"].map(timeline).fillna("GREEN")
     noisy = kind.isin(NOISE_KINDS).to_numpy() & ~future["PitIn"].to_numpy() & ~future["PitOut"].to_numpy()
     layout = future[["DriverNumber", "Stint", "LapNumber"]].reset_index(drop=True)
+    if draws == "lap":
+        layout["Stint"] = 0  # one window per car, indexed by lap number
     pos = pd.Series(np.arange(len(layout)))
+    stop_no = future.groupby("DriverNumber")["PitIn"].cumsum().to_numpy() - 1
     v_pre = (pre_cut_error(spread.pool, laps, cut, cars, np.random.default_rng(_seed(seed, 99)))
              if "shift" in spread.on and len(spread.pool) else pd.Series(0.0, index=cars))
-    offset = cut_offsets(inp, model, cut, g)
-    return {**inp, "lap_index": lap_index, "ages": ages, "wear": wear,
+    offset = cut_offsets(inp, model, cut, g, compounds)
+    return {**inp, "lap_index": lap_index, "ages": ages, "wear": wear, "wear_factor": factor, "draws": draws,
+            "stop_no": grid(stop_no).fillna(0).clip(lower=0).to_numpy(dtype=int),
             # A lap missing from a car's plan (a data gap) is NaN in the replay's grids; here it gets
             # no noise and age 0, and its lap time stays NaN as in the replay.
             "combo": grid(codes).fillna(0).to_numpy(dtype=int),
@@ -184,7 +201,8 @@ def prepare(laps: pd.DataFrame, cut: int, model, comps: rp.Components, timeline:
             "timeline": timeline}
 
 
-def cut_offsets(inp: dict, model, cut: int, g: float | None = None) -> pd.Series:
+def cut_offsets(inp: dict, model, cut: int, g: float | None = None,
+                compounds: rp.Compounds | None = None) -> pd.Series:
     """Each car's pre-cut offset as the A2 replay uses it: its green-lap prediction minus the
     constrained tyre curve (with the in-race update and fuel), by car number."""
     frame, future = inp["frame"], inp["future"]
@@ -192,7 +210,9 @@ def cut_offsets(inp: dict, model, cut: int, g: float | None = None) -> pd.Series
         curve = model.curve(frame)
         g0, s = ev.inrace_slope(frame, curve, cut, 0.0, False)
         g = 0.0 if s == 0 else g0 * s / (s + rp.SHRINK)
-    shifted = rp.monotone_wear(model, frame, g) - model.fuel_seconds * frame["LapNumber"] / frame["TotalLaps"]
+    shifted = rp.monotone_wear(model, frame, g, compounds) - model.fuel_seconds * frame["LapNumber"] / frame["TotalLaps"]
+    if compounds is not None and compounds.gap != 0.0:
+        shifted = shifted + frame["Compound"].map(compounds.pace).fillna(0.0)
     return (future["Green"] - shifted.loc[future.index]).groupby(future["DriverNumber"]).mean()
 
 
@@ -231,9 +251,11 @@ def simulate(prep: dict, comps: rp.Components, traffic: rp.Traffic, spread: Spre
     if "slope" in on and spread.slope_var > 0:
         delta = rng["slope"].normal(size=R) * np.sqrt(spread.slope_var)
         add = np.zeros((R, L, C))
-        for m, w in enumerate(prep["wear"]):
+        factors = prep.get("wear_factor") or [1.0] * len(prep["wear"])
+        for m, (w, f) in enumerate(zip(prep["wear"], factors)):
             ages = prep["ages"]
-            d = np.maximum.accumulate(w[None, :] + delta[:, None] * ages[None, :], axis=1) - np.maximum.accumulate(w)
+            # The slope shift is part of the wear, so a compound's factor scales it too.
+            d = np.maximum.accumulate(w[None, :] + (f * delta)[:, None] * ages[None, :], axis=1) - np.maximum.accumulate(w)
             mask = prep["combo"] == m
             add[:, mask] = d[:, prep["age"][mask]]
         pace = pace + add
@@ -243,7 +265,12 @@ def simulate(prep: dict, comps: rp.Components, traffic: rp.Traffic, spread: Spre
         noise = flat[:, prep["slot"]] * prep["noisy"][None]
     pit = None
     if "pit" in on and len(spread.pit_resid):
-        draws = rng["pit"].choice(spread.pit_resid, size=(R, L, C))
+        by_stop = prep.get("draws") == "lap"
+        draws = rng["pit"].choice(spread.pit_resid, size=(R, MAX_STOPS if by_stop else L, C))
+        if by_stop:  # a car's k-th stop after the cut gets its k-th draw, whatever its lap
+            if prep["stop_no"].max() >= MAX_STOPS:
+                raise ValueError("more stops after the cut than MAX_STOPS")
+            draws = draws[:, prep["stop_no"], np.arange(C)[None, :]]
         if len(spread.pit_race):  # one shared race-level error per run
             draws = draws + rng["pit"].choice(spread.pit_race, size=R)[:, None, None]
         pit = np.where(pit_in[None], draws, 0.0)
