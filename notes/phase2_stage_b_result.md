@@ -30,13 +30,14 @@ n-dependence of the shift variance, by terciles of pre-cut usable laps (observed
 | 1 | middle | 16.000 | 0.104 | 0.096 | 0.038 | 0.018 |
 | 2 | most | 26.000 | 0.066 | 0.077 | 0.024 | 0.012 |
 
-- **Passing on the actual held-out episodes:** 2600 episodes, 904 actual passes; expected with random passing Σ(1 - Π(1 - p)) = 612 (-32.4%). Σp over all following laps = 842 (p = 0 without an expected advantage). 88 actual passes had no expected advantage, so p = 0 can't produce them: that's the known gap.
+- **Passing on the actual held-out episodes:** 2600 episodes, 904 actual passes; expected with random passing Σ(1 - Π(1 - p)) = 612 (-32.4%; biased low, as episodes end at a pass). Σp over all following laps = 842 (p = 0 without an expected advantage). 88 actual passes had no expected advantage, so p = 0 can't produce them: that's the known gap.
 - **Retirements:** hazard 1.56 per 1,000 car-laps (folds 1.44-1.62); expected after the cut 65.9 vs actual 59 over 62 race-cuts.
 
 ## Passing gate (pass counts only, decided before scoring)
 
 - (a) actual episodes: expected 612 vs actual 904 (-32.4%; limit ±15%).
 - (b) full simulated races: mean 992 passes per set of 62 race-cuts vs 1054 actual after the cut (-5.8%; limit ±15%); randomised-PIT 80% coverage of per-race-cut counts 0.613 (limit 0.70-0.90).
+- Correction (2026-12-23): (a) is biased low, because an episode ends when a pass happens; even an exact pass model would score about 0.73 of the unbiased Σp (842 vs 904 actual, -7%). The gate still fails on (b)'s count coverage, so the decision doesn't change.
 - **Gate: FAIL.** Scored run uses the deterministic cumulative rule (flagged).
 
 For reference, the deterministic rule in the full race: 991 vs 1054 (-6.0%).
@@ -113,12 +114,23 @@ Mean over cars of the predictive SD, each component switched on alone (same seed
 | passing alone | 0.477 | 2.167 |
 | retire alone | 2.205 | 2.686 |
 
-## Diagnosis of the finish-gap failure (explanation only)
+## Where simulated gaps sit against A2 (explanation only)
 
 - A2's own gap errors are centred: median +0.30s (mean +2.43s), over-predicted for 51% of cars.
 - The simulation moves gaps up: simulated median gap minus A2 gap, median +3.91s (mean +4.52s), positive for 85% of cars. Mean gap PIT 0.377 (0.5 = centred); 71% of actual gaps fall below the simulated median.
-- Each run measures gaps to its own first finisher, the car that got luckiest in that run: A2's leader is that car in 60% of runs (median over race-cuts). Stop-loss residuals (slow stops) and traffic holds only add time. All three push simulated gaps up, which the coverage rule tolerates (wide intervals) but CRPS doesn't.
+- Each run measures gaps to its own first finisher, the car that got luckiest in that run: A2's leader is that car in 60% of runs (median over race-cuts). Random pace measured against the luckiest finisher pushes simulated gaps up.
 - The A2-plus-past-errors baseline takes A2's errors as they are, so it carries no such shift.
+
+Gap shift by component in the first stage B version (each on alone, all 31 races, 1,000 runs, the scored seeds; sim gap minus A2 gap). It comes from the pace shift and lap noise, not from slow stops:
+
+| Component | MeanShift | MedianShift | ShareUp | Cars |
+|---|---|---|---|---|
+| all | 5.628 | 3.905 | 0.851 | 799 |
+| noise | 1.683 | 1.189 | 0.741 | 799 |
+| shift | 4.340 | 2.837 | 0.846 | 799 |
+| slope | 0.097 | 0.000 | 0.442 | 799 |
+| pit | 0.498 | 0.000 | 0.334 | 799 |
+| retire | -0.622 | 0.000 | 0.000 | 799 |
 
 ## Worst races (by finish-gap CRPS)
 

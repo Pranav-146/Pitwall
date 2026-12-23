@@ -367,7 +367,9 @@ are explanation only.
   before scoring, the A2 fix is the simulator's base: fixed tyre model, traffic-costed
   offsets, cumulative pass rule with holding, time-based VSC. Known weakness: the pass rule
   under-predicts passing (507 vs 904 real passes in held-out episodes), and most of the gain
-  is from the offsets.
+  is from the offsets. *Corrected 2026-12-23: that comparison uses episodes that end at a
+  pass, so it's biased low. Unbiased totals are close (Σp 842 vs 904, −7%; full simulated
+  races 991 vs 1,054, −6%); per-race counts are poorly calibrated (80% coverage 0.61).*
 
 ## 2026-12-23: A2 accepted as the base; stage B rules, hindsight mode (fixed before any stage B run)
 
@@ -427,6 +429,9 @@ full design is in `notes/phase2_stage_b.md` (revised version). The binding rules
 - **Stage B result (2026-12-23): FAIL.**
   - Passing gate failed (episodes −32%; per-race-cut count coverage 0.61), so the scored run
     used the deterministic cumulative rule, flagged.
+  - *Corrected 2026-12-23:* the episode test (a) is biased low because episodes end at a
+    pass. The unbiased totals are close (Σp −7%, full races −6%). The gate still fails on
+    count coverage (0.613), so the decision stands.
   - Coverage passes for positions (randomised PIT 0.531/0.815/0.969) and gaps
     (0.546/0.802/0.936).
   - Rule 2 (a) passes for both scores.
@@ -466,3 +471,21 @@ rules, races, seeds and 1,000 runs. Passing stays deterministic. No other varian
   stage B version is kept. Either way, measured coverage is shown next to every interval,
   with the rule that failed.
 - No more stage B attempts in v1.
+- **Stage B fix result (2026-12-23): PASS.**
+  - Coverage: positions 0.534/0.822/0.969, gaps 0.574/0.832/0.946.
+  - (a) passes for both scores.
+  - (b): positions pass; finish-gap CRPS 9.11 vs 9.59s, upper +0.16 against a +0.48 limit.
+  - By the rule decided before scoring, the fix is the hindsight simulator.
+  - Passing stays deterministic (flagged).
+  - Measured coverage is shown with every interval.
+
+## 2026-12-23: Lap-count quirk found, not corrected yet
+
+- OpenF1 adds a trailing row with no lap time after each car's last lap. TotalLaps is one too
+  high in 14 of 35 training races.
+- In Monza 2023, 7 finishers also lack their real final-lap row, so they have no finish
+  time.
+- A correction changes A2 only slightly (position MAE 1.423 → 1.427, gap 12.45 → 12.52s;
+  `notes/phase2_lap_count_check.md`).
+- Left as is in Phase 2 by Pranav's instruction. To be fixed in Phase 0 cleaning before the
+  2025 holdout, with the change logged.

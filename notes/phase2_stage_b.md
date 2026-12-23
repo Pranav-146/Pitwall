@@ -88,7 +88,10 @@ at 50/80/95%.
   passes made from behind a car that wasn't expected to be slower.
 - **Check:**
   - (a) On the actual held-out following episodes: expected passes Σ over episodes of
-    1 − Π(1 − p), against actual.
+    1 − Π(1 − p), against actual. *Corrected after the run: this is biased low, since
+    episodes end when a pass happens (612 is 0.73 of the unbiased Σp = 842 on the same
+    laps). The right totals are Σp (842 vs 904, −7%) and the full simulated race (b). The
+    gate still fails on (b)'s count coverage (0.613), so the decision doesn't change.*
   - (b) In the full simulated race: passes per run against actual passes after the cut
     (same definition: within 1s at the start of a green lap, ahead at the start of the
     next).
@@ -163,7 +166,18 @@ scores.
 - which component adds the most spread: the mean predictive SD of position and finish gap
   with each component on alone, and with all on.
 
-### If it fails
+### Outcome (2026-12-23)
+- The first version failed one condition: finish-gap CRPS against A2 plus past errors.
+  Simulated gaps sat a median 3.9s above A2. Turned on alone, the driver pace shift (+2.8s)
+  and lap noise (+1.2s) caused it, not pit loss (0.0s).
+- Pranav replaced the τ multiplier with a different single fix:
+  - shrink each pre-cut offset towards the field mean (λ = s²/(s² + v_pre)), with τ²
+    refitted;
+  - a race-level pit-loss draw plus stop residuals centred within races.
+- Both component checks passed. Scored once: **PASS** (gap CRPS 9.11 vs 9.59s). It is the
+  hindsight simulator. Details in RESULTS.md and `notes/phase2_stage_b_fix_result.md`.
+
+### If it fails (as first proposed; superseded by the outcome above)
 - The fix is not run until it's approved.
 - The one allowed fix attempt: a single multiplier on τ, fitted without the held-out race
   (for each race, the multiplier that puts the other races' 80% finish-gap coverage on

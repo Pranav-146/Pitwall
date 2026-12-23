@@ -50,20 +50,25 @@ order and gaps at the cut carried forward, and each car's recent median lap ("pa
   error 1.42 vs 1.67 places for pace-only (better in 26 of 31 races), finish gap error 12.5s
   vs 14.7s (27 of 31). Carry-forward is 1.92 places and 23.1s.
 - Most of that gain comes from taking the time lost in traffic out of each driver's pace
-  estimate. The passing model itself under-predicts overtaking by about 44% (507 predicted
-  vs 904 real passes in held-out races), so track-position answers are still rough.
+  estimate. The passing model's total is close: summed pass probabilities on real following
+  laps give 842 against 904 real passes (−7%), and full simulated races give 991 against
+  1,054 after the cut (−6%). But it gets the number of passes per race wrong too often
+  (only 61% of race-cuts inside the 80% range), so track-position answers are still rough.
 - Without the traffic correction, the replay didn't beat pace-only on finish gap error
   (13.9s vs 14.8s, 1.8 SE).
 - These are cross-validated scores on training races (each race replayed with everything
   fitted without it), reached after several logged attempts (stage A, its fix, A2, its fix),
   so they are not a clean out-of-sample result. The final check is the 2025 holdout, which
   hasn't been touched.
-- Monte Carlo ranges (hindsight mode, 1,000 runs per race): the 50/80/95% ranges for
-  finishing position and finish gap cover about the right share of real results
-  (positions 53/82/97%, gaps 55/80/94%). They beat the single A2 prediction clearly.
-- They fail one check, though: on finish gaps they are no better than A2 with its own past
-  errors added, because the simulation shifts gaps about 4s too large. The passing model is
-  also too weak to simulate passes at random, so passes stay deterministic.
+- Monte Carlo ranges (hindsight mode, 1,000 runs per race, after one logged fix): the
+  50/80/95% ranges cover about the right share of real results (finishing position 53/82/97%,
+  finish gap 57/83/95%).
+  - They clearly beat the single replay prediction (finish gap CRPS 9.1s vs 12.5s, better in
+    31 of 31 races).
+  - They're no worse than that prediction with its own past errors added (9.1s vs 9.6s).
+- The fix shrinks each driver's early-race pace estimate towards the field average before
+  adding uncertainty. Simulated gaps still sit about 1s too large on average. Passing stays
+  deterministic, because its per-race pass counts aren't well calibrated.
 
 ## Data
 

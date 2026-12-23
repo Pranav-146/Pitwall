@@ -789,8 +789,16 @@ same 31 dry training races and rule. Run once (`scripts/phase2_stage_a2_fix.py`,
   without, -0.0090 ± 0.0015, better in 27 of 31 races.
 - Pass rules on the 2,600 actual following episodes (904 real passes): the cumulative rule
   predicts 507 passes (308 in episodes where one happened), against 217 (186) for the old
-  P >= 0.5 rule. Per-race count error -12.8 vs -22.2. Better, but it still under-predicts
-  passing by about 44%.
+  P >= 0.5 rule. Per-race count error -12.8 vs -22.2.
+  - **Correction (2026-12-23):** this count is biased low and the "under-predicts passing
+    by about 44%" claim is withdrawn.
+  - An episode ends when a pass happens, so a rule applied to the real episodes never sees
+    the laps a car would have spent behind had it not passed. Σ(1 − Π(1 − p)) on the same
+    truncated episodes is only 612/842 = 0.73 of the unbiased Σp, even if the pass model
+    were exact. (Pranav estimates about 0.80; 0.73 is what these episodes give.)
+  - The unbiased comparisons are Σp over real following laps, 842 vs 904 (−7%), and full
+    simulated races, 991 vs 1,054 passes after the cut (−6%, deterministic rule).
+  - The per-race count is still poor: randomised-PIT 80% coverage 0.613 in full races.
 
 | A2 fix vs | Position MAE: fix / baseline, diff (SE), median, better | Finish gap MAE (s): fix / baseline, diff (SE), median, better |
 |---|---|---|
@@ -812,8 +820,9 @@ Diagnostics, one change at a time from fixed stage A with time-based VSC (explan
   0.15).
 - The traffic simulation on its own still slightly hurts finish gap (+0.30s), and adds a
   little on position. Combined with the costed offsets it is level on gap with offsets alone
-  (12.45 vs 12.51s) and best on position. Its pass rule under-predicts passing, so the traffic
-  model is weak, even though the combined replay passes.
+  (12.45 vs 12.51s) and best on position. Its total pass count is close (−6% in full races, see
+  the correction above), but per-race counts are poorly calibrated, so the traffic model is
+  weak, even though the combined replay passes.
 
 Worst races (A2 fix finish gap error): Bahrain 2023 43s (traffic-bound midfield: Gasly +69s,
 Bottas +55s, Tsunoda +55s, still too slow), Monaco 2024 30s (cruising leaders against
@@ -844,7 +853,7 @@ Hamilton's and Verstappen's fresh tyres, +77s/+69s), Hungary 2024 25s (Pérez +6
 | Driver pace effect d (1,155) | 0.557 | 0.817 | 0.942 | pass |
 | Race slope (62) | 0.629 | 0.839 | 0.935 | FAIL, flagged (too wide; mean slope error +0.006 s/lap per lap not modelled) |
 | Pit loss (858 stops) | 0.350 | 0.684 | 0.928 | FAIL, flagged |
-| Passing, actual episodes (31 races) | 0.161 | 0.226 | 0.258 | FAIL (expected 612 vs 904 passes, -32%) |
+| Passing, actual episodes (31 races) | 0.161 | 0.226 | 0.258 | FAIL as computed (612 vs 904); biased low, see below |
 | Retirements (62 race-cuts, rule 80% ±10) | 0.419 | 0.726 | 0.935 | pass (expected 65.9 vs 59) |
 
 - **Driver pace shift:**
@@ -856,10 +865,15 @@ Hamilton's and Verstappen's fresh tyres, +77s/+69s), Hungary 2024 25s (Pérez +6
     0.128/0.104/0.066.
 - **Race slope SD:** 0.027 (25%) and 0.022 (50%) s/lap per lap of age.
 - **Passing gate:**
-  - Fails on (a): −32% on the actual episodes. It also fails on (b) coverage: per-race-cut
-    counts 0.613 at 80%, even though the full-race total is close (992 vs 1,054, −5.8%).
-  - So the scored run uses the deterministic cumulative rule, flagged. That rule's full-race
-    total is 991 (−6.0%).
+  - As computed, it failed on (a): −32% on the actual episodes.
+  - **Correction (2026-12-23):** (a) was the wrong test. Episodes end when a pass happens,
+    so Σ(1 − Π(1 − p)) on real episodes is biased low (612/842 = 0.73 of the unbiased value
+    even for an exact model). The unbiased totals are close:
+    - Σp over real following laps: 842 vs 904 (−7%);
+    - full simulated races: 992 vs 1,054 (−5.8%).
+  - Random passing still fails the gate on (b) count coverage: per-race-cut counts 0.613 at
+    80% (limit 0.70-0.90). So the decision doesn't change: the scored run uses the
+    deterministic cumulative rule, flagged. That rule's full-race total is 991 (−6.0%).
 
 **Scored run** (deterministic passing, all other components on):
 
@@ -875,8 +889,22 @@ Hamilton's and Verstappen's fresh tyres, +77s/+69s), Hungary 2024 25s (Pérez +6
   - A2's gap errors are centred (median +0.3s), but the simulation moves gaps up by a median
     3.9s (85% of cars).
   - 71% of actual gaps fall below the simulated median; the gap PIT histogram slopes down.
-  - Causes: each run measures gaps to its own luckiest first finisher (A2's leader is that
-    car in 60% of runs), and slow stops and traffic holds only add time.
+  - Cause: each run measures gaps to its own luckiest first finisher (A2's leader is that
+    car in 60% of runs), so random pace pushes gaps up.
+  - **Correction (2026-12-23): it is not slow stops.** Each component turned on alone (all
+    31 races, 1,000 runs, the scored seeds) moves the simulated gap away from A2's by:
+
+    | Component alone | Median shift | Mean shift | Share of cars moved up |
+    |---|---|---|---|
+    | All on | +3.91s | +5.63s | 85% |
+    | Driver pace shift | +2.84s | +4.34s | 85% |
+    | Lap noise | +1.19s | +1.68s | 74% |
+    | Pit loss | 0.00s | +0.50s | 33% |
+    | Race slope | 0.00s | +0.10s | 44% |
+    | Retirements | 0.00s | −0.62s | 0% |
+
+    Pranav's 11-race, 200-run check gave pace +3.5s, noise +1.2s and pit 0.0s; these
+    numbers agree.
   - The coverage rule tolerates this because the intervals are wide; CRPS doesn't.
 - **Spread by component** (mean predictive SD, each component on alone):
   - driver pace shift adds the most to finish gaps (13.7s of 17.1s all-on);
@@ -886,5 +914,93 @@ Hamilton's and Verstappen's fresh tyres, +77s/+69s), Hungary 2024 25s (Pérez +6
   2024 20.6s, Singapore 2023 13.3s, Austria 2024 12.4s. These are the A2 worst races; the
   spread helps (A2 point CRPS is higher in every one) but doesn't cover the A2 misses
   there.
-- **The approved fix (a multiplier on τ) is not run.** It scales spread, and the failure is
-  a shift, so it is unlikely to fix this. Waiting for a decision.
+- The τ multiplier was not run. Pranav replaced it with the fix below.
+
+## Phase 2 stage B fix: offset shrinkage and race-level pit loss (2026-12-23): PASS
+
+**Setup:**
+- Same 31 races, cuts, seeds, 1,000 runs and rules as stage B; deterministic passing; scored
+  once, no other variants.
+- Rules and the decided outcome were committed before scoring (0334323).
+- Report: `notes/phase2_stage_b_fix_result.md`. Plot: `notes/figures/phase2_stage_b_fix_pit.png`.
+
+**The two parts:**
+1. Each car's pre-cut offset is shrunk towards the field mean before uncertainty is added.
+   - λ = s² / (s² + v_pre).
+   - The shift has mean −(1 − λ)(offset − field mean) and variance λ v_pre + τ².
+   - τ² is refitted around the shrunk mean.
+2. One race-level pit-loss error per run, plus stop residuals centred within each race.
+
+**Component checks** (leave one race out, before scoring):
+
+| Check | 50% | 80% | 95% | Result |
+|---|---|---|---|---|
+| Driver pace effect d, shrunk mean (1,155) | 0.558 | 0.825 | 0.944 | pass |
+| Pit loss, race + stop draws (858 stops) | 0.529 | 0.817 | 0.965 | pass (first version 0.350/0.684/0.928) |
+
+- **Shrinkage:**
+  - Between-driver variance s² is 0.347 (25% cut) and 0.353 (50%), so λ has median 0.87
+    and 0.93.
+  - The post-cut shift regressed on the centred pre-cut offset gives slopes −0.161 and
+    −0.092. Estimation error alone would give −0.146 and −0.075 (Pranav: −0.16/−0.09
+    against −0.15/−0.08).
+  - Held-out MSE change: −0.011 (SE 0.005; better in 21/31 races) and −0.003 (0.003; 18/31).
+  - τ refitted: 0.253s and 0.228s.
+- **Race-level pit loss:** SD 2.56s (mean +0.45s) over 31 races. Stop residuals within races:
+  SD 7.09s.
+
+**Scored run:**
+
+| Rule | Positions | Finish gaps |
+|---|---|---|
+| Coverage 50/80/95% (±8/±6/±4) | 0.534 / 0.822 / 0.969 (randomised PIT) **pass** | 0.574 / 0.832 / 0.946 **pass** |
+| (a) vs deterministic A2 | RPS 0.0687 vs 0.0985, −0.030 (SE 0.004), 30/31 **pass** | CRPS 9.11 vs 12.45s, −3.34 (0.49), 31/31 **pass** |
+| (b) vs A2 + past errors (95% upper < +5%) | 0.0687 vs 0.0748, upper −0.0021 < 0.0037 **pass** | 9.11 vs 9.59s, −0.48 (0.31), upper +0.16 < 0.48, better in 17/31 **pass** |
+
+- **Stage B fix: PASS.** By the rule decided before scoring, it becomes the hindsight
+  simulator.
+- Raw position intervals (information only): 0.694 / 0.890 / 1.000.
+- By cut, gaps cover 0.589/0.855/0.953 at 25% and 0.560/0.809/0.940 at 50%. At 25% the 80%
+  interval is slightly wide, but inside the margin.
+- **Remaining location shift:** simulated median gaps sit +1.07s above A2's (median; +1.56s
+  mean; 62% of cars). Before the fix it was +3.91s. 63% of actual gaps still fall below the
+  simulated median.
+- **Worst races by gap CRPS:** Bahrain 2023 29.2s (A2 43.5s), Monaco 2024 27.7s, Hungary
+  2024 18.6s, Singapore 2023 14.0s, Austria 2024 11.0s. A2's big misses there (Gasly, Hamilton,
+  Pérez) stay outside the 95% intervals.
+- **Limitations:**
+  - Passing is deterministic and its per-race counts are poorly calibrated.
+  - The race-slope spread check was too wide (flagged).
+  - Monza 2023 has 7 cars without a finish time (below).
+
+## Lap-count check against the official classification (2026-12-23)
+
+**Setup:** every race's lap table compared with Jolpica's laps per car. Script
+`scripts/phase2_lap_count_check.py`; report `notes/phase2_lap_count_check.md`. Read-only:
+nothing on disk changed.
+
+**Monza 2023:**
+- The official distance was 51 laps, but the table has TotalLaps 52.
+- OpenF1 adds a row after each car's last lap: no lap time, and a LapStart after the
+  chequered flag, so it's probably the lap after the finish.
+- Seven finishers (P10-P16) are also missing their real lap-51 row, and their extra row is
+  numbered 52.
+- So these cars' plans have a missing lap and no finish time. A2's scoring dropped them
+  without saying so, and stage B leaves them out the same way.
+
+**Every race:**
+- There are 151 rows past a car's official lap count across the 44 races (train, test,
+  wet check). They're nearly all one trailing row per car, with no lap time; none is usable,
+  so no model fit used them.
+  - Exception: São Paulo 2024 car 27, which Jolpica lists with 0 laps.
+- TotalLaps is one too high in 14 of the 35 training races (13 dry), wherever a lead-lap car
+  has the extra row. No test or wet-check race is affected.
+- The replay then simulates one extra lap in those races, the fuel fraction is slightly off,
+  and some cut laps move by one.
+
+**What a correction would change for A2** (in memory: drop rows past the official count,
+set the official TotalLaps; fold models unchanged):
+- Over all 31 races: position MAE 1.423 → 1.427, finish gap MAE 12.45 → 12.52s.
+- 6 of 26 cut laps move by one, and Monza is scored on 18 cars instead of 11.
+- A small effect, but it should be corrected in the data (Phase 0 cleaning) before the 2025
+  holdout. Not changed in this step.

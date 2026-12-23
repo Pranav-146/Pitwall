@@ -464,7 +464,7 @@ def checks_report(chk):
     p = chk["passing"]
     lines += [f"- **Passing on the actual held-out episodes:** {int(p.Episodes.sum())} episodes, {int(p.Actual.sum())} "
               f"actual passes; expected with random passing Σ(1 - Π(1 - p)) = {p.Expected.sum():.0f} "
-              f"({p.Expected.sum() / p.Actual.sum() - 1:+.1%}). Σp over all following laps = {p.SumP.sum():.0f} "
+              f"({p.Expected.sum() / p.Actual.sum() - 1:+.1%}; biased low, as episodes end at a pass). Σp over all following laps = {p.SumP.sum():.0f} "
               f"(p = 0 without an expected advantage). {int(p.ActualNoAdvantage.sum())} actual passes had no expected "
               "advantage, so p = 0 can't produce them: that's the known gap."]
     rt = chk["retire"]
@@ -521,6 +521,11 @@ def report(chk, out, title="Phase 2 stage B: Monte Carlo, hindsight mode", check
               f"- (b) full simulated races: mean {gate['sim_mean_total']:.0f} passes per set of 62 race-cuts vs "
               f"{gate['actual_total']} actual after the cut ({gate['b_err']:+.1%}; limit ±15%); randomised-PIT 80% "
               f"coverage of per-race-cut counts {gate['cov80']:.3f} (limit 0.70-0.90).",
+              "- Correction (2026-12-23): (a) is biased low, because an episode ends when a pass happens; even an exact "
+              f"pass model would score about {gate['episodes_expected'] / chk['passing']['SumP'].sum():.2f} of the unbiased "
+              f"Σp ({chk['passing']['SumP'].sum():.0f} vs {gate['episodes_actual']} actual, "
+              f"{chk['passing']['SumP'].sum() / gate['episodes_actual'] - 1:+.0%}). The gate still fails on (b)'s count "
+              "coverage, so the decision doesn't change.",
               f"- **Gate: {'pass' if gate['ok'] else 'FAIL'}.** Scored run uses "
               f"{'random passing' if mode == 'random' else 'the deterministic cumulative rule (flagged)'}.", ""]
     if "gate_det" in out:
@@ -577,10 +582,13 @@ def report(chk, out, title="Phase 2 stage B: Monte Carlo, hindsight mode", check
               f"{gaps['PIT'].mean():.3f} (0.5 = centred); {(gaps['PIT'] < 0.5).mean():.0%} of actual gaps fall below the "
               "simulated median.",
               f"- Each run measures gaps to its own first finisher, the car that got luckiest in that run: A2's leader is "
-              f"that car in {np.median(ref):.0%} of runs (median over race-cuts). Stop-loss residuals (slow stops) and "
-              "traffic holds only add time. All three push simulated gaps up, which the coverage rule tolerates (wide "
-              "intervals) but CRPS doesn't.",
+              f"that car in {np.median(ref):.0%} of runs (median over race-cuts). Random pace measured against the "
+              "luckiest finisher pushes simulated gaps up.",
               "- The A2-plus-past-errors baseline takes A2's errors as they are, so it carries no such shift.", ""]
+    if SHIFT_DIAG.exists():
+        lines += ["Gap shift by component in the first stage B version (each on alone, all 31 races, 1,000 runs, the "
+                  "scored seeds; sim gap minus A2 gap). It comes from the pace shift and lap noise, not from slow "
+                  "stops:", "", pc.plain(shift_table(pd.read_parquet(SHIFT_DIAG)).round(3).rename_axis("Component")), ""]
 
     race = (cars.groupby(["RaceId", "Track"]).agg(RPS=("RPS", "mean"), PosPIT_out80=("PIT", lambda v: ((v < 0.1) | (v > 0.9)).mean()))
             .join(gaps.groupby(["RaceId", "Track"]).agg(CRPS=("CRPS", "mean"), CRPS_A2=("CRPS_A2", "mean"),
