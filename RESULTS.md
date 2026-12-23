@@ -820,3 +820,71 @@ Bottas +55s, Tsunoda +55s, still too slow), Monaco 2024 30s (cruising leaders ag
 Hamilton's and Verstappen's fresh tyres, +77s/+69s), Hungary 2024 25s (Pérez +64s, Russell
 +60s), Singapore 2023 23s (Alonso, Hülkenberg and Zhou incidents and penalties), Qatar 2023
 16s, Australia 2024 14s.
+
+## Phase 2 stage B: Monte Carlo, hindsight mode (2026-12-23): FAIL
+
+**Setup:**
+- 31 dry training races, cuts at 25% and 50%, 1,000 runs per race and cut, fixed seeds.
+- Every component fitted leave-one-race-out around the A2 fix base. Rules fixed in
+  decisions.md and notes/phase2_stage_b.md before running.
+- Script `scripts/phase2_stage_b.py`; full report `notes/phase2_stage_b_result.md`; PIT
+  plot `notes/figures/phase2_stage_b_pit.png`.
+- With every component off the simulator equals the A2 replay on all 62 race-cuts (to 1e-9 s,
+  asserted).
+- Monza 2023 (202314): 7 cars have no lap-51 row and an empty lap-52 row (TotalLaps 52), so
+  neither A2 nor the simulator gives them a finish time. They're left out of scoring, as A2's
+  scoring already did. This is a pre-existing data quirk, not fixed here.
+
+**Component checks** (held-out coverage of central 50/80/95%):
+
+| Component | 50% | 80% | 95% | Result |
+|---|---|---|---|---|
+| Lap noise, single laps (28,932) | 0.501 | 0.800 | 0.950 | pass |
+| Lap noise, stint means (1,525) | 0.501 | 0.775 | 0.941 | pass |
+| Driver pace effect d (1,155) | 0.557 | 0.817 | 0.942 | pass |
+| Race slope (62) | 0.629 | 0.839 | 0.935 | FAIL, flagged (too wide; mean slope error +0.006 s/lap per lap not modelled) |
+| Pit loss (858 stops) | 0.350 | 0.684 | 0.928 | FAIL, flagged |
+| Passing, actual episodes (31 races) | 0.161 | 0.226 | 0.258 | FAIL (expected 612 vs 904 passes, -32%) |
+| Retirements (62 race-cuts, rule 80% ±10) | 0.419 | 0.726 | 0.935 | pass (expected 65.9 vs 59) |
+
+- **Driver pace shift:**
+  - Reproduces Pranav's SDs: 0.355s (25% cut) and 0.315s (50% cut).
+  - Split at 25%: τ = 0.255s, pre-cut error v_pre 0.056 s², post-cut noise 0.018 s².
+  - Split at 50%: τ = 0.229s, v_pre 0.027 s², post-cut noise 0.025 s².
+  - The iid σ²/n understates the pre-cut error by about 2× (serial correlation).
+  - By pre-cut lap terciles the fitted variance tracks the observed one: 0.125/0.096/0.077 vs
+    0.128/0.104/0.066.
+- **Race slope SD:** 0.027 (25%) and 0.022 (50%) s/lap per lap of age.
+- **Passing gate:**
+  - Fails on (a): −32% on the actual episodes. It also fails on (b) coverage: per-race-cut
+    counts 0.613 at 80%, even though the full-race total is close (992 vs 1,054, −5.8%).
+  - So the scored run uses the deterministic cumulative rule, flagged. That rule's full-race
+    total is 991 (−6.0%).
+
+**Scored run** (deterministic passing, all other components on):
+
+| Rule | Positions | Finish gaps |
+|---|---|---|
+| Coverage 50/80/95% (margins ±8/±6/±4) | 0.531 / 0.815 / 0.969 (randomised PIT) **pass** | 0.546 / 0.802 / 0.936 **pass** |
+| (a) vs deterministic A2 | RPS 0.0686 vs 0.0985, −0.030 (SE 0.004), 30/31 **pass** | CRPS 9.96 vs 12.45s, −2.49 (0.42), 29/31 **pass** |
+| (b) vs A2 + past errors (95% upper < +5%) | 0.0686 vs 0.0748, upper −0.0023 < 0.0037 **pass** | 9.96 vs 9.59s, upper +1.02 > 0.48 **FAIL** |
+
+- Raw position intervals (information only) cover 0.688 / 0.883 / 0.999.
+- **Stage B fails on one condition: finish-gap CRPS against A2 plus its past errors.**
+- **Diagnosis (explanation only):** the failure is a shift in location, not in spread.
+  - A2's gap errors are centred (median +0.3s), but the simulation moves gaps up by a median
+    3.9s (85% of cars).
+  - 71% of actual gaps fall below the simulated median; the gap PIT histogram slopes down.
+  - Causes: each run measures gaps to its own luckiest first finisher (A2's leader is that
+    car in 60% of runs), and slow stops and traffic holds only add time.
+  - The coverage rule tolerates this because the intervals are wide; CRPS doesn't.
+- **Spread by component** (mean predictive SD, each component on alone):
+  - driver pace shift adds the most to finish gaps (13.7s of 17.1s all-on);
+  - retirements add the most to positions (2.2 of 2.9 places);
+  - pit loss 6.6s, lap noise 6.1s, slope 2.3s, passing 2.2s.
+- **Worst races by gap CRPS:** Bahrain 2023 33.7s (A2 43.5s), Monaco 2024 28.7s, Hungary
+  2024 20.6s, Singapore 2023 13.3s, Austria 2024 12.4s. These are the A2 worst races; the
+  spread helps (A2 point CRPS is higher in every one) but doesn't cover the A2 misses
+  there.
+- **The approved fix (a multiplier on τ) is not run.** It scales spread, and the failure is
+  a shift, so it is unlikely to fix this. Waiting for a decision.

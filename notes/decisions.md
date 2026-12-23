@@ -424,3 +424,14 @@ full design is in `notes/phase2_stage_b.md` (revised version). The binding rules
   own LORO model, costs and pool. The held-out race's τ² then averages the other races'
   inputs. Their models included the held-out race's laps, a second-order effect on a
   variance parameter; fully nested refits would need 930 model fits.
+- **Stage B result (2026-12-23): FAIL.**
+  - Passing gate failed (episodes −32%; per-race-cut count coverage 0.61), so the scored run
+    used the deterministic cumulative rule, flagged.
+  - Coverage passes for positions (randomised PIT 0.531/0.815/0.969) and gaps
+    (0.546/0.802/0.936).
+  - Rule 2 (a) passes for both scores.
+  - Rule 2 (b) passes for positions but fails for finish gaps (CRPS 9.96 vs 9.59s; upper
+    +1.02 against a +0.48 limit).
+  - Diagnosis: simulated gaps sit a median 3.9s above A2, a shift rather than too much or
+    too little spread, so the approved τ multiplier is unlikely to fix it.
+  - Not run; waiting for Pranav's decision.

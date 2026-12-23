@@ -58,6 +58,12 @@ order and gaps at the cut carried forward, and each car's recent median lap ("pa
   fitted without it), reached after several logged attempts (stage A, its fix, A2, its fix),
   so they are not a clean out-of-sample result. The final check is the 2025 holdout, which
   hasn't been touched.
+- Monte Carlo ranges (hindsight mode, 1,000 runs per race): the 50/80/95% ranges for
+  finishing position and finish gap cover about the right share of real results
+  (positions 53/82/97%, gaps 55/80/94%). They beat the single A2 prediction clearly.
+- They fail one check, though: on finish gaps they are no better than A2 with its own past
+  errors added, because the simulation shifts gaps about 4s too large. The passing model is
+  also too weak to simulate passes at random, so passes stay deterministic.
 
 ## Data
 
