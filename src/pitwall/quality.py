@@ -1,32 +1,37 @@
 """Audit every race before it can reach a model.
 
 A race must pass independent checks against Jolpica. Failing races are quarantined with a
-reason and never patched: the only correction allowed is the one in `pitwall.stints`.
+reason and never patched: the only corrections allowed are the logged ones in
+`pitwall.stints`. Races in reference/manual_quarantine.csv are quarantined whatever the
+automatic checks say.
 """
 
 from dataclasses import dataclass, field
 
 import pandas as pd
 
-from pitwall.cleaning import FLAG_COLUMNS, WET_COMPOUNDS, flag_laps
+from pitwall.cleaning import FLAG_COLUMNS, WET_COMPOUNDS, flag_laps, red_flag_periods
+from pitwall.data import REPO_ROOT
 from pitwall.openf1 import (
     MissingTable,
     load_jolpica_pits,
     load_laps,
-    load_pits,
     load_race_control,
     load_results,
     load_stints,
     load_weather,
+    openf1_table,
+    pit_stops,
     race_calendar,
 )
-from pitwall.stints import snap_stints_to_pits
+from pitwall.stints import prepare_stints
 
 KNOWN_COMPOUNDS = {"SOFT", "MEDIUM", "HARD", *WET_COMPOUNDS}
 COMPOUND_PAIRS = [("SOFT", "MEDIUM"), ("MEDIUM", "HARD"), ("SOFT", "HARD")]
 FUEL_EFFECT_SECONDS = 3.0  # rough: about 100kg at 0.03s per kg, gone by the flag
 FRESH_MAX_TYRE_LIFE = 8
 MIN_PAIRED_DRIVERS = 3
+MANUAL_QUARANTINE = REPO_ROOT / "reference" / "manual_quarantine.csv"
 
 
 class QuarantinedRace(Exception):
@@ -40,6 +45,8 @@ class RaceAudit:
     race: str
     session_key: int
     stops: int = 0
+    pit_source: str = ""
+    manual: bool = False
     corrections: list[dict] = field(default_factory=list)
     reasons: list[str] = field(default_factory=list)
 
@@ -86,27 +93,52 @@ def check_compounds(stints: pd.DataFrame, results: pd.DataFrame) -> list[str]:
     return [f"car {n}: finished a dry race on one compound" for n in finishers if used.get(n, 0) < 2]
 
 
+def manual_quarantine() -> dict[tuple[int, int], str]:
+    table = pd.read_csv(MANUAL_QUARANTINE)
+    return {(row.year, row.round): row.reason for row in table.itertuples()}
+
+
+def jolpica_pit_stops(year: int, round_number: int) -> pd.DataFrame:
+    """Jolpica stops in the same shape as `pit_stops`, for races OpenF1 has no pit table for."""
+    race = race_calendar(year).set_index("Round").loc[round_number]
+    stops = load_jolpica_pits(year, round_number).merge(load_results(year, round_number), on="DriverId")
+    local = pd.to_datetime(race.LocalDate + " " + stops["LocalTime"])
+    entry = (local - pd.to_timedelta(race.GmtOffset)).dt.tz_localize("UTC")
+    return pd.DataFrame(
+        {"driver_number": stops["DriverNumber"], "lap_number": stops["LapNumber"], "entry": entry}
+    )
+
+
+def race_pits(year: int, round_number: int, session_key: int) -> tuple[pd.DataFrame, str]:
+    try:
+        return pit_stops(session_key), "OpenF1"
+    except MissingTable:
+        return jolpica_pit_stops(year, round_number), "Jolpica"
+
+
 def audit_race(year: int, round_number: int, race: str, session_key: int) -> RaceAudit:
     audit = RaceAudit(year, round_number, race, session_key)
+    reason = manual_quarantine().get((year, round_number))
+    if reason:
+        audit.manual = True
+        audit.reasons.append(f"manual: {reason}")
     results = load_results(year, round_number)
     stops = load_jolpica_pits(year, round_number).merge(results, on="DriverId")
     expected = set(zip(stops["DriverNumber"].tolist(), stops["LapNumber"].tolist()))
     audit.stops = len(expected)
 
-    stints = load_stints(session_key)
-    try:
-        pits = load_pits(session_key)
-    except MissingTable:
-        audit.reasons.append("no OpenF1 pit table")
-        return audit
-
+    # With Jolpica as the pit source this check can't fail; the stint check stays independent.
+    pits, audit.pit_source = race_pits(year, round_number, session_key)
     audit.reasons += check_pits_against_jolpica(pits, expected)
-    repair = snap_stints_to_pits(stints, pits)
+
+    laps = openf1_table("laps", session_key=session_key)
+    red_flags = red_flag_periods(load_race_control(session_key))
+    repair = prepare_stints(load_stints(session_key), pits, laps, red_flags)
     audit.corrections = repair.corrections
     audit.reasons += repair.problems
     if not repair.problems:
         audit.reasons += check_stints_tile_laps(repair.stints)
-    audit.reasons += check_compounds(repair.stints, results)
+    audit.reasons += check_compounds(repair.fitted, results)
     return audit
 
 
@@ -117,9 +149,10 @@ def audit_season(year: int) -> list[RaceAudit]:
     ]
 
 
-def flag_race(session_key: int) -> pd.DataFrame:
+def flag_race(year: int, round_number: int, session_key: int) -> pd.DataFrame:
+    pits, _ = race_pits(year, round_number, session_key)
     return flag_laps(
-        load_laps(session_key), load_race_control(session_key), load_weather(session_key)
+        load_laps(session_key, pits), load_race_control(session_key), load_weather(session_key)
     )
 
 
@@ -130,7 +163,11 @@ def load_model_laps(year: int, round_number: int) -> pd.DataFrame:
     audit = audit_race(year, round_number, race, int(session_key))
     if audit.status == "quarantined":
         raise QuarantinedRace(f"{year} {race}: {'; '.join(audit.reasons)}")
-    return flag_race(audit.session_key)
+    laps = flag_race(year, round_number, audit.session_key)
+    unknown = set(laps["Compound"]) - KNOWN_COMPOUNDS
+    if unknown:
+        raise QuarantinedRace(f"{year} {race}: compound labels {unknown} reached the model")
+    return laps
 
 
 def compound_pace_gaps(

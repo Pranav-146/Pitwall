@@ -8,19 +8,24 @@ swapped labels, because a check that can't fail proves nothing.
 import pandas as pd
 
 from pitwall.data import REPO_ROOT
-from pitwall.openf1 import MissingTable
-from pitwall.quality import audit_season, compound_pace_gaps, flag_race, pace_order_verdict
+from pitwall.quality import (
+    RaceAudit,
+    audit_season,
+    compound_pace_gaps,
+    flag_race,
+    pace_order_verdict,
+)
 
 YEARS = [2023, 2024]
 FUEL_EFFECTS = [2.0, 3.0, 4.0]
 SWAP = {"SOFT": "HARD", "HARD": "SOFT"}
+FIX_KINDS = ["off_by_one", "red_flag_change", "phantom_stint", "dropped_car"]
 
 
-def pace_check(session_key: int) -> dict:
-    try:
-        flagged = flag_race(session_key)
-    except MissingTable:
+def pace_check(audit: RaceAudit) -> dict:
+    if audit.status == "quarantined":
         return {"Pace order": "not tested", "Pace gaps": ""}
+    flagged = flag_race(audit.year, audit.round_number, audit.session_key)
 
     gaps = compound_pace_gaps(flagged)
     verdicts = [
@@ -51,6 +56,7 @@ def main() -> None:
     rows, corrections = [], []
     for year in YEARS:
         for audit in audit_season(year):
+            kinds = pd.Series([fix["kind"] for fix in audit.corrections], dtype=object)
             rows.append(
                 {
                     "Year": audit.year,
@@ -59,9 +65,12 @@ def main() -> None:
                     "SessionKey": audit.session_key,
                     "Status": audit.status,
                     "Stops": audit.stops,
+                    "Pit source": audit.pit_source,
+                    "Manual": audit.manual,
                     "Corrections": len(audit.corrections),
+                    **{kind: int((kinds == kind).sum()) for kind in FIX_KINDS},
                     "Reasons": " | ".join(audit.reasons),
-                    **pace_check(audit.session_key),
+                    **pace_check(audit),
                 }
             )
             corrections += [

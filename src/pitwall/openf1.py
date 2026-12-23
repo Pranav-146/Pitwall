@@ -17,7 +17,8 @@ from pathlib import Path
 import pandas as pd
 
 from pitwall.data import REPO_ROOT
-from pitwall.stints import snap_stints_to_pits
+from pitwall.cleaning import red_flag_periods
+from pitwall.stints import prepare_stints
 
 BASE_URL = "https://api.openf1.org/v1"
 JOLPICA_URL = "https://api.jolpi.ca/ergast/f1"
@@ -58,6 +59,14 @@ def cached_table(
 
 
 def openf1_table(endpoint: str, **params) -> pd.DataFrame:
+    """One OpenF1 table, cached. A table the API says doesn't exist is remembered as missing,
+    so a cached race never needs the API again."""
+    suffix = "_".join(f"{k}-{v}" for k, v in sorted(params.items()))
+    key = f"openf1_{endpoint}_{suffix}".replace(" ", "-")
+    missing = RAW_DIR / f"{key}.missing"
+    if missing.exists():
+        raise MissingTable(f"No data from {missing.read_text()}")
+
     def fetch() -> pd.DataFrame:
         url = f"{BASE_URL}/{endpoint}?{urllib.parse.urlencode(params)}"
         try:
@@ -65,13 +74,14 @@ def openf1_table(endpoint: str, **params) -> pd.DataFrame:
         except urllib.error.HTTPError as err:
             if err.code != 404:  # OpenF1 answers 404 when a table doesn't exist for a session
                 raise
-            raise MissingTable(f"No data from {url}") from err
+            payload = None
         if not isinstance(payload, list):  # or {"detail": ...} with a 200
-            raise MissingTable(f"No data from {url}: {payload}")
+            missing.parent.mkdir(parents=True, exist_ok=True)
+            missing.write_text(url)
+            raise MissingTable(f"No data from {url}")
         return pd.DataFrame(payload)
 
-    suffix = "_".join(f"{k}-{v}" for k, v in sorted(params.items()))
-    return cached_table(f"openf1_{endpoint}_{suffix}".replace(" ", "-"), fetch)
+    return cached_table(key, fetch, RAW_DIR)
 
 
 def find_race_session(year: int, country: str) -> int:
@@ -83,7 +93,8 @@ def find_race_session(year: int, country: str) -> int:
 
 
 def race_calendar(year: int) -> pd.DataFrame:
-    """Every race held in a season, with its Jolpica round and OpenF1 session key."""
+    """Every race held in a season, with its Jolpica round, OpenF1 session key, local date
+    and UTC offset."""
 
     def fetch() -> pd.DataFrame:
         races = fetch_json(f"{JOLPICA_URL}/{year}.json?limit=100")["MRData"]["RaceTable"]["Races"]
@@ -110,6 +121,8 @@ def race_calendar(year: int) -> pd.DataFrame:
             "Round": schedule["round"].to_numpy(),
             "Race": schedule["raceName"].str.removesuffix(" Grand Prix").to_numpy(),
             "SessionKey": sessions["session_key"].astype(int).to_numpy(),
+            "LocalDate": schedule["date"].to_numpy(),
+            "GmtOffset": sessions["gmt_offset"].to_numpy(),
         }
     )
 
@@ -167,7 +180,7 @@ def load_jolpica_laps(year: int, round_number: int) -> pd.DataFrame:
 
 
 def load_jolpica_pits(year: int, round_number: int) -> pd.DataFrame:
-    """Pit stop laps from Jolpica, an independent check on OpenF1 stints."""
+    """Pit stops from Jolpica, an independent check on OpenF1. Times are local clock time."""
 
     def fetch() -> pd.DataFrame:
         rows, offset = [], 0
@@ -181,7 +194,9 @@ def load_jolpica_pits(year: int, round_number: int) -> pd.DataFrame:
                 return pd.DataFrame(rows)
 
     raw = cached_table(f"jolpica_pitstops_{year}_{round_number}", fetch)
-    return pd.DataFrame({"DriverId": raw["driverId"], "LapNumber": raw["lap"].astype(int)})
+    return pd.DataFrame(
+        {"DriverId": raw["driverId"], "LapNumber": raw["lap"].astype(int), "LocalTime": raw["time"]}
+    )
 
 
 def load_stints(session_key: int) -> pd.DataFrame:
@@ -190,6 +205,21 @@ def load_stints(session_key: int) -> pd.DataFrame:
 
 def load_pits(session_key: int) -> pd.DataFrame:
     return openf1_table("pit", session_key=session_key)
+
+
+def pit_stops(session_key: int) -> pd.DataFrame:
+    """OpenF1 stops with pit entry time. OpenF1 `date` is the pit exit, so the time in the pit
+    lane is taken off: this lands within about 1s of Jolpica's entry time."""
+    pits = load_pits(session_key)
+    in_pit = pits["pit_duration"].fillna(pits["lane_duration"])
+    exit_time = pd.to_datetime(pits["date"], format="ISO8601")
+    return pd.DataFrame(
+        {
+            "driver_number": pits["driver_number"],
+            "lap_number": pits["lap_number"],
+            "entry": exit_time - pd.to_timedelta(in_pit, unit="s"),
+        }
+    )
 
 
 def load_race_control(session_key: int) -> pd.DataFrame:
@@ -202,11 +232,16 @@ def load_weather(session_key: int) -> pd.DataFrame:
     return weather.assign(date=pd.to_datetime(weather["date"], format="ISO8601"))
 
 
-def load_laps(session_key: int) -> pd.DataFrame:
-    """Every timed lap joined to its stint and pit data. Nothing is dropped."""
+def load_laps(session_key: int, pits: pd.DataFrame | None = None) -> pd.DataFrame:
+    """Every lap joined to its stint and pit data, after the fixes in `pitwall.stints`.
+
+    Only cars that never set a timed lap are dropped. `pits` defaults to OpenF1's pit table.
+    """
     laps = openf1_table("laps", session_key=session_key)
-    pits = load_pits(session_key)
-    stints = snap_stints_to_pits(load_stints(session_key), pits).stints
+    pits = pit_stops(session_key) if pits is None else pits
+    red_flags = red_flag_periods(load_race_control(session_key))
+    stints = prepare_stints(load_stints(session_key), pits, laps, red_flags).stints
+    laps = laps[laps["driver_number"].isin(stints["driver_number"])]
     drivers = openf1_table("drivers", session_key=session_key)
 
     # A retiring driver's last partial lap has no stint row, but they are on the same tyres.

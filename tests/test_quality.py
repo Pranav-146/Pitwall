@@ -13,8 +13,10 @@ from pitwall.quality import (
     compound_pace_gaps,
     load_model_laps,
     pace_order_verdict,
+    race_pits,
 )
-from pitwall.stints import snap_stints_to_pits
+
+T0 = pd.Timestamp("2024-05-26T13:00:00+00:00")
 
 
 def make_stints(*rows) -> pd.DataFrame:
@@ -22,96 +24,9 @@ def make_stints(*rows) -> pd.DataFrame:
     return pd.DataFrame(rows, columns=columns)
 
 
-def make_pits(*rows) -> pd.DataFrame:
-    return pd.DataFrame(rows, columns=["driver_number", "lap_number"])
-
-
-def spans(stints: pd.DataFrame) -> list[tuple[int, int]]:
-    return list(zip(stints["lap_start"], stints["lap_end"]))
-
-
-def test_aligned_stints_are_left_alone():
-    stints = make_stints((1, 1, 1, 20, "SOFT"), (1, 2, 21, 50, "HARD"))
-    repair = snap_stints_to_pits(stints, make_pits((1, 20)))
-    assert spans(repair.stints) == [(1, 20), (21, 50)]
-    assert repair.corrections == [] and repair.problems == []
-
-
-def test_boundary_one_lap_early_is_corrected_and_logged():
-    stints = make_stints((1, 1, 1, 19, "SOFT"), (1, 2, 20, 50, "HARD"))
-    repair = snap_stints_to_pits(stints, make_pits((1, 20)))
-    assert spans(repair.stints) == [(1, 20), (21, 50)]
-    assert repair.corrections == [
-        {"driver_number": 1, "stint_number": 1, "old_lap_end": 19, "new_lap_end": 20}
-    ]
-    assert repair.problems == []
-
-
-def test_each_stop_is_judged_on_its_own():
-    # Russell, Canada 2024: two boundaries a lap early, one already right.
-    stints = make_stints(
-        (63, 1, 1, 24, "INTERMEDIATE"),
-        (63, 2, 25, 45, "INTERMEDIATE"),
-        (63, 3, 46, 53, "HARD"),
-        (63, 4, 54, 70, "MEDIUM"),
-    )
-    repair = snap_stints_to_pits(stints, make_pits((63, 25), (63, 45), (63, 54)))
-    assert spans(repair.stints) == [(1, 25), (26, 45), (46, 54), (55, 70)]
-    assert len(repair.corrections) == 2
-
-
-def test_pit_stop_on_lap_1_is_corrected():
-    stints = make_stints((1, 1, 1, 0, "MEDIUM"), (1, 2, 1, 50, "HARD"))
-    repair = snap_stints_to_pits(stints, make_pits((1, 1)))
-    assert spans(repair.stints) == [(1, 1), (2, 50)]
-
-
-def test_boundary_two_laps_off_is_not_patched():
-    stints = make_stints((1, 1, 1, 18, "SOFT"), (1, 2, 19, 50, "HARD"))
-    repair = snap_stints_to_pits(stints, make_pits((1, 20)))
-    assert spans(repair.stints) == [(1, 18), (19, 50)]
-    assert repair.corrections == []
-    assert len(repair.problems) == 1
-
-
-def test_boundary_one_lap_late_is_not_patched():
-    stints = make_stints((1, 1, 1, 21, "SOFT"), (1, 2, 22, 50, "HARD"))
-    repair = snap_stints_to_pits(stints, make_pits((1, 20)))
-    assert spans(repair.stints) == [(1, 21), (22, 50)]
-    assert len(repair.problems) == 1
-
-
-def test_stop_with_no_stint_change_is_a_problem():
-    # Tsunoda, Canada 2023: the lap 34 stop has no boundary, and lap 2 has no stop.
-    stints = make_stints(
-        (22, 1, 1, 0, "MEDIUM"), (22, 2, 1, 2, "HARD"), (22, 3, 3, 70, "HARD")
-    )
-    repair = snap_stints_to_pits(stints, make_pits((22, 1), (22, 34)))
-    assert repair.corrections == []
-    assert len(repair.problems) == 1
-
-
-def test_stint_change_with_no_stop_is_a_problem():
-    stints = make_stints((1, 1, 1, 20, "SOFT"), (1, 2, 21, 50, "HARD"))
-    assert len(snap_stints_to_pits(stints, make_pits()).problems) == 1
-
-
-def test_one_bad_driver_does_not_stop_others_being_repaired():
-    stints = make_stints(
-        (1, 1, 1, 19, "SOFT"),
-        (1, 2, 20, 50, "HARD"),
-        (2, 1, 1, 10, "SOFT"),
-        (2, 2, 11, 50, "HARD"),
-    )
-    repair = snap_stints_to_pits(stints, make_pits((1, 20), (2, 30)))
-    assert len(repair.corrections) == 1
-    assert len(repair.problems) == 1
-
-
-def test_input_stints_are_not_modified():
-    stints = make_stints((1, 1, 1, 19, "SOFT"), (1, 2, 20, 50, "HARD"))
-    snap_stints_to_pits(stints, make_pits((1, 20)))
-    assert spans(stints) == [(1, 19), (20, 50)]
+def make_pits(*rows, entry=T0 + pd.Timedelta(minutes=90)) -> pd.DataFrame:
+    pits = pd.DataFrame(rows, columns=["driver_number", "lap_number"])
+    return pits.assign(entry=entry)
 
 
 def test_pit_table_must_match_jolpica_both_ways():
@@ -132,9 +47,7 @@ RESULTS = pd.DataFrame({"DriverNumber": [1, 2], "Status": ["Finished", "Engine"]
 
 
 def test_dry_finisher_needs_two_compounds():
-    stints = make_stints(
-        (1, 1, 1, 20, "HARD"), (1, 2, 21, 50, "HARD"), (2, 1, 1, 9, "HARD")
-    )
+    stints = make_stints((1, 1, 1, 20, "HARD"), (1, 2, 21, 50, "HARD"), (2, 1, 1, 9, "HARD"))
     assert check_compounds(stints, RESULTS) == ["car 1: finished a dry race on one compound"]
 
 
@@ -150,70 +63,111 @@ def test_unknown_compound_fails():
 
 @pytest.fixture
 def fake_race(monkeypatch):
-    """A one-driver race: stints a lap early, pit table and Jolpica agreeing on lap 20."""
-    stints = make_stints(
-        (1, 1, 1, 19, "SOFT"), (1, 2, 20, 50, "HARD")
+    """One driver, stints a lap early, pit table and Jolpica agreeing on a lap 20 stop."""
+    race = {
+        "stints": make_stints((1, 1, 1, 19, "SOFT"), (1, 2, 20, 50, "HARD")),
+        "pits": make_pits((1, 20)),
+        "jolpica": pd.DataFrame({"DriverId": ["max"], "LapNumber": [20], "LocalTime": ["15:30:00"]}),
+        "race_control": pd.DataFrame(columns=["date", "message", "flag"]),
+        "manual": {},
+        "compound": "SOFT",
+    }
+    laps = pd.DataFrame({"driver_number": 1, "lap_number": range(1, 51), "lap_duration": 90.0})
+    results = pd.DataFrame({"DriverNumber": [1], "DriverId": ["max"], "Status": ["Finished"]})
+    calendar = pd.DataFrame(
+        {
+            "Round": [1],
+            "Race": ["Test"],
+            "SessionKey": [99],
+            "LocalDate": ["2024-05-26"],
+            "GmtOffset": ["02:00:00"],
+        }
     )
+    monkeypatch.setattr(quality, "load_results", lambda *_: results)
+    monkeypatch.setattr(quality, "load_jolpica_pits", lambda *_: race["jolpica"])
+    monkeypatch.setattr(quality, "load_stints", lambda _: race["stints"])
+    monkeypatch.setattr(quality, "pit_stops", lambda _: race["pits"])
+    monkeypatch.setattr(quality, "openf1_table", lambda *_, **__: laps)
+    monkeypatch.setattr(quality, "load_race_control", lambda _: race["race_control"])
+    monkeypatch.setattr(quality, "manual_quarantine", lambda: race["manual"])
+    monkeypatch.setattr(quality, "race_calendar", lambda _: calendar)
     monkeypatch.setattr(
         quality,
-        "load_results",
-        lambda *_: pd.DataFrame(
-            {"DriverNumber": [1], "DriverId": ["max"], "Status": ["Finished"]}
-        ),
+        "flag_race",
+        lambda year, round_number, key: pd.DataFrame({"Compound": [race["compound"]], "Key": [key]}),
     )
-    monkeypatch.setattr(
-        quality,
-        "load_jolpica_pits",
-        lambda *_: pd.DataFrame({"DriverId": ["max"], "LapNumber": [20]}),
-    )
-    monkeypatch.setattr(quality, "load_stints", lambda _: stints)
-    monkeypatch.setattr(quality, "load_pits", lambda _: make_pits((1, 20)))
-    monkeypatch.setattr(
-        quality,
-        "race_calendar",
-        lambda _: pd.DataFrame({"Round": [1], "Race": ["Test"], "SessionKey": [99]}),
-    )
-    monkeypatch.setattr(quality, "flag_race", lambda key: f"laps for {key}")
+    return race
 
 
 def test_off_by_one_race_is_corrected_not_quarantined(fake_race):
     audit = audit_race(2024, 1, "Test", 99)
     assert audit.status == "corrected"
     assert audit.stops == 1
-    assert len(audit.corrections) == 1
+    assert audit.pit_source == "OpenF1"
+    assert [fix["kind"] for fix in audit.corrections] == ["off_by_one"]
 
 
-def test_missing_pit_table_quarantines(fake_race, monkeypatch):
+def test_jolpica_disagreement_quarantines(fake_race):
+    fake_race["jolpica"] = fake_race["jolpica"].assign(LapNumber=25)
+    assert audit_race(2024, 1, "Test", 99).status == "quarantined"
+
+
+def test_manual_quarantine_overrides_clean_data(fake_race):
+    fake_race["manual"] = {(2024, 1): "red-flag tyre changes"}
+    audit = audit_race(2024, 1, "Test", 99)
+    assert audit.status == "quarantined"
+    assert audit.manual
+    assert audit.reasons == ["manual: red-flag tyre changes"]
+
+
+def test_red_flag_swap_counts_towards_two_compounds(fake_race):
+    # Monaco 2024: started on MEDIUM, swapped to HARD under the red flag, never stopped again.
+    fake_race["stints"] = make_stints((1, 1, 1, 0, "MEDIUM"), (1, 2, 1, 50, "HARD"))
+    fake_race["pits"] = make_pits((1, 1), entry=T0 + pd.Timedelta(minutes=5))
+    fake_race["jolpica"] = fake_race["jolpica"].assign(LapNumber=1)
+    fake_race["race_control"] = pd.DataFrame(
+        {
+            "date": [T0 + pd.Timedelta(minutes=4), T0 + pd.Timedelta(minutes=44)],
+            "message": ["RED FLAG", "SESSION STARTED"],
+            "flag": ["RED", None],
+        }
+    )
+    audit = audit_race(2024, 1, "Test", 99)
+    assert audit.reasons == []
+    assert [fix["kind"] for fix in audit.corrections] == ["red_flag_change"]
+
+
+def test_jolpica_stops_stand_in_for_a_missing_pit_table(fake_race, monkeypatch):
     def missing(_):
         raise MissingTable("no pit table")
 
-    monkeypatch.setattr(quality, "load_pits", missing)
-    audit = audit_race(2024, 1, "Test", 99)
-    assert audit.status == "quarantined"
-    assert audit.reasons == ["no OpenF1 pit table"]
-
-
-def test_jolpica_disagreement_quarantines(fake_race, monkeypatch):
-    monkeypatch.setattr(
-        quality,
-        "load_jolpica_pits",
-        lambda *_: pd.DataFrame({"DriverId": ["max"], "LapNumber": [25]}),
-    )
-    assert audit_race(2024, 1, "Test", 99).status == "quarantined"
+    monkeypatch.setattr(quality, "pit_stops", missing)
+    pits, source = race_pits(2024, 1, 99)
+    assert source == "Jolpica"
+    assert pits[["driver_number", "lap_number"]].values.tolist() == [[1, 20]]
+    # 15:30 local at UTC+2 is 13:30 UTC.
+    assert pits["entry"].iloc[0] == pd.Timestamp("2024-05-26T13:30:00+00:00")
+    assert audit_race(2024, 1, "Test", 99).pit_source == "Jolpica"
 
 
 def test_clean_race_passes():
     assert RaceAudit(2024, 1, "Test", 99).status == "pass"
 
 
-def test_quarantined_race_cannot_reach_a_model(fake_race, monkeypatch):
-    monkeypatch.setattr(quality, "load_pits", lambda _: make_pits((1, 40)))
+def test_quarantined_race_cannot_reach_a_model(fake_race):
+    fake_race["pits"] = make_pits((1, 40))
     with pytest.raises(QuarantinedRace, match="2024 Test"):
         load_model_laps(2024, 1)
 
 
 def test_passing_race_reaches_a_model(fake_race):
-    assert load_model_laps(2024, 1) == "laps for 99"
+    assert load_model_laps(2024, 1)["Key"].tolist() == [99]
+
+
+def test_unknown_compound_never_reaches_a_model(fake_race):
+    fake_race["compound"] = "UNKNOWN"
+    with pytest.raises(QuarantinedRace, match="UNKNOWN"):
+        load_model_laps(2024, 1)
 
 
 def fresh_laps(pace: dict[int, dict[str, float]], total_laps: int = 60) -> pd.DataFrame:

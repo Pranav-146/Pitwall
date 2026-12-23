@@ -13,7 +13,7 @@ def fake_calendar(monkeypatch, sessions: list[dict], schedule: list[dict]) -> No
 
 
 def session(key: int, date: str, cancelled: bool = False) -> dict:
-    return {"session_key": key, "date_start": date, "is_cancelled": cancelled}
+    return {"session_key": key, "date_start": date, "is_cancelled": cancelled, "gmt_offset": "00:00:00"}
 
 
 def race(number: str, name: str, date: str) -> dict:
@@ -65,16 +65,29 @@ def test_calendars_of_different_length_fail_loudly(monkeypatch):
         race_calendar(2024)
 
 
-def test_404_means_the_table_is_missing_and_is_not_cached(monkeypatch, tmp_path):
+def test_404_is_remembered_as_a_missing_table(monkeypatch, tmp_path):
+    calls = []
+
     def not_found(url):
+        calls.append(url)
         raise urllib.error.HTTPError(url, 404, "Not Found", None, None)
 
     monkeypatch.setattr(openf1, "fetch_json", not_found)
     monkeypatch.setattr(openf1, "RAW_DIR", tmp_path)
-    monkeypatch.setattr(
-        openf1, "cached_table", lambda key, fetch, raw_dir=tmp_path: fetch()
-    )
-    with pytest.raises(MissingTable):
+    for _ in range(2):
+        with pytest.raises(MissingTable):
+            openf1_table("pit", session_key=1)
+    assert len(calls) == 1
+    assert [path.suffix for path in tmp_path.iterdir()] == [".missing"]
+
+
+def test_other_http_errors_are_not_remembered(monkeypatch, tmp_path):
+    def locked(url):
+        raise urllib.error.HTTPError(url, 401, "Unauthorized", None, None)
+
+    monkeypatch.setattr(openf1, "fetch_json", locked)
+    monkeypatch.setattr(openf1, "RAW_DIR", tmp_path)
+    with pytest.raises(urllib.error.HTTPError):
         openf1_table("pit", session_key=1)
     assert list(tmp_path.iterdir()) == []
 
@@ -132,9 +145,28 @@ def test_load_laps_uses_corrected_stints(monkeypatch):
     pits = pd.DataFrame({"driver_number": [1], "lap_number": [2]})
     monkeypatch.setattr(openf1, "openf1_table", lambda endpoint, **_: tables[endpoint])
     monkeypatch.setattr(openf1, "load_stints", lambda _: stints)
-    monkeypatch.setattr(openf1, "load_pits", lambda _: pits)
+    monkeypatch.setattr(openf1, "pit_stops", lambda _: pits)
+    monkeypatch.setattr(
+        openf1, "load_race_control", lambda _: pd.DataFrame(columns=["date", "message", "flag"])
+    )
 
     laps = load_laps(1)
     assert laps["Compound"].tolist() == ["SOFT", "SOFT", "HARD"]
     assert laps["TyreLife"].tolist() == [1, 2, 1]
     assert laps["PitIn"].tolist() == [False, True, False]
+
+
+def test_pit_entry_is_exit_minus_time_in_pit(monkeypatch):
+    pits = pd.DataFrame(
+        {
+            "driver_number": [1, 2],
+            "lap_number": [1, 20],
+            "date": ["2024-05-26T13:44:31+00:00", "2024-05-26T14:30:25+00:00"],
+            "pit_duration": [2372.6, None],
+            "lane_duration": [2372.0, 25.0],
+        }
+    )
+    monkeypatch.setattr(openf1, "load_pits", lambda _: pits)
+    entry = openf1.pit_stops(1)["entry"]
+    assert entry.iloc[0] == pd.Timestamp("2024-05-26T13:04:58.400+00:00")
+    assert entry.iloc[1] == pd.Timestamp("2024-05-26T14:30:00+00:00")

@@ -11,10 +11,8 @@ import pandas as pd
 
 from pitwall.cleaning import FLAG_COLUMNS
 from pitwall.data import REPO_ROOT
-from pitwall.openf1 import MissingTable, race_calendar
 from pitwall.quality import COMPOUND_PAIRS, MIN_PAIRED_DRIVERS, flag_race
 
-YEARS = [2023, 2024]
 DRY_COMPOUNDS = ["SOFT", "MEDIUM", "HARD"]
 SWAP = {"SOFT": "HARD", "HARD": "SOFT"}
 BOOTSTRAP_DRAWS = 200
@@ -93,31 +91,28 @@ def verdict(gaps: pd.DataFrame | None) -> str:
 def main() -> None:
     rng = np.random.default_rng(0)
     rows, pooled = [], []
-    for year in YEARS:
-        for race in race_calendar(year).itertuples():
-            try:
-                flagged = flag_race(race.SessionKey)
-            except MissingTable:
-                continue
-            gaps = same_lap_gaps(flagged, rng)
-            swapped = flagged.assign(Compound=flagged["Compound"].replace(SWAP))
-            rows.append(
-                {
-                    "Year": year,
-                    "Round": race.Round,
-                    "Race": race.Race,
-                    "Same lap": verdict(gaps),
-                    "Swap": verdict(same_lap_gaps(swapped, rng)),
-                    "Gaps": ""
-                    if gaps is None
-                    else "; ".join(
-                        f"{pair} {row.Gap:+.2f} [{row.Low:+.2f}, {row.High:+.2f}]"
-                        for pair, row in gaps.iterrows()
-                    ),
-                }
-            )
-            if gaps is not None:
-                pooled.append(gaps["Gap"].rename(f"{year} {race.Race}"))
+    audit = pd.read_csv(REPO_ROOT / "notes" / "race_audit.csv")
+    for race in audit[audit["Status"] != "quarantined"].itertuples():
+        flagged = flag_race(race.Year, race.Round, race.SessionKey)
+        gaps = same_lap_gaps(flagged, rng)
+        swapped = flagged.assign(Compound=flagged["Compound"].replace(SWAP))
+        rows.append(
+            {
+                "Year": race.Year,
+                "Round": race.Round,
+                "Race": race.Race,
+                "Same lap": verdict(gaps),
+                "Swap": verdict(same_lap_gaps(swapped, rng)),
+                "Gaps": ""
+                if gaps is None
+                else "; ".join(
+                    f"{pair} {row.Gap:+.2f} [{row.Low:+.2f}, {row.High:+.2f}]"
+                    for pair, row in gaps.iterrows()
+                ),
+            }
+        )
+        if gaps is not None:
+            pooled.append(gaps["Gap"].rename(f"{race.Year} {race.Race}"))
 
     table = pd.DataFrame(rows)
     table.to_csv(REPO_ROOT / "notes" / "compound_pace_same_lap.csv", index=False)
