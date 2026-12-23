@@ -214,3 +214,14 @@ answer. No practice-session data.
   (16/33). The Phase 1 model is linear, no compound, race slopes pooled at ridge 3,000, track
   weight 1.0, in-race shrink 10,000, within-stint update, driver prior weight 0. Not yet run on
   the test set; waiting for confirmation.
+
+## 2026-12-23: Final Phase 1 model confirmed; test run rules
+
+- Confirmed: linear, no compound, race slopes pooled at ridge 3,000, track weight 1.0, in-race
+  shrink 10,000, within-stint update, driver prior weight 0.
+- The stop-step metric keeps the fixed 3.0s fuel correction (about half of the step bias comes
+  from it; logged in RESULTS.md). No stop bonus in the simulator.
+- The frozen-prior sensitivity check is skipped: prior weight 0 makes it a no-op.
+- Expected result written and committed before the test data is loaded. The test runs once
+  (`scripts/phase1_test.py --test`, which refuses to run twice). Rerun only for a crash or a
+  clear bug, logged. No tuning on the result.

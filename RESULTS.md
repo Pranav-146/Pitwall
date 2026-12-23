@@ -511,3 +511,41 @@ small in race pace. Soft slower than medium is backwards, likely confounded by w
 run (short stints, late or at tracks where they are not the race tyre), so it is not used as a
 simulator prior. The negative intercept says new stints come out about 0.15s faster than the
 base predicts whatever the compound, i.e. the step is underpredicted overall.
+
+## 2026-12-23: Final model confirmed, checks before the test run
+
+Final model (confirmed): linear, no compound, race slopes pooled at ridge 3,000, track weight
+1.0, in-race shrink 10,000, within-stint update, driver prior weight 0. CV on the 35 training
+races only; script `scripts/phase1_pretest_checks.py`.
+
+**Stop-step bias is half fuel correction.** Actual steps are fuel-corrected at the fixed 3.0s
+per race, but the model fits 3.74s (all 35 races; 3.60-3.80s across folds). Rescored with
+each fold's fitted value, the mean step error (predicted minus actual, 889 stops) falls from
++0.135s to +0.070s (race-mean +0.119 to +0.053), and step MAE barely moves (0.657 to 0.655).
+So about half of the "new stint faster than predicted" bias is the metric's fuel constant.
+The metric is not changed, and the simulator gets no stop bonus.
+
+**Far-off input laps don't matter.** Input laps over 5s slower than the driver's median lap of
+the race: 64 of 31,286. Dropping them from training (scoring unchanged): pre-race degradation
+0.8760 to 0.8767, stop step 0.6572 to 0.6562, absolute 0.6746 to 0.6733. Left in.
+
+**Expected test result, written before the test run** (`notes/phase1_test_expected.md`). All 8
+test tracks are in training, so the comparable CV is the 22 known-track training races.
+`scripts/phase1_test.py --dry-run` runs the same scoring code on training folds and reproduces
+the saved CV exactly (max per-race difference 0).
+
+| Metric | Count | Final | vs flat / naive+fuel | vs linear, no compound |
+|---|---|---|---|---|
+| Degradation, pre-race | 17,274 laps | 0.840 | -0.085 ± 0.038 (14/22) | -0.030 ± 0.018 (12/22) |
+| Degradation, in-race 25% | 13,870 laps | 0.726 | -0.022 ± 0.036 (15/22) | -0.003 ± 0.013 (10/22) |
+| Degradation, in-race 50% | 9,213 laps | 0.657 | -0.036 ± 0.027 (14/22) | +0.003 ± 0.006 (10/22) |
+| Stop step | 562 stops, 21 races | 0.687 | -0.536 ± 0.084 (18/21) | -0.027 ± 0.016 (11/21) |
+| Absolute 25% | 15,400 laps | 0.754 | -0.001 ± 0.091 (14/22) | +0.012 ± 0.013 (9/22) |
+| Absolute 50% | 10,185 laps | 0.633 | -0.082 ± 0.070 (15/22) | +0.011 ± 0.007 (8/22) |
+
+Expected: clear wins over the baselines on stop step and pre-race degradation; in-race
+degradation and absolute at 25% about level with flat and naive + fuel; against linear, no
+compound, small gains on pre-race and stops and slightly worse absolute.
+
+**Frozen-prior sensitivity skipped:** driver prior weight is 0, so freezing priors before Italy
+2024 changes nothing.
