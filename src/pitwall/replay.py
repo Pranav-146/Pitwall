@@ -95,9 +95,10 @@ class Components:
         return self.track_loss.get(track, self.pooled_loss)
 
 
-def fit_components(laps: pd.DataFrame, timelines: dict[int, pd.Series]) -> Components:
-    """Pit loss, neutralised-lap pace and SC spacing from the races in `laps` (which must not
-    include the race being replayed)."""
+def stop_losses(laps: pd.DataFrame, timelines: dict[int, pd.Series]) -> tuple[pd.DataFrame, dict]:
+    """Every stop in `laps` (in-lap after lap 1, no red flag on its in- or out-lap) with its
+    loss: in-lap + out-lap minus the driver's green median times the neutralised-lap ratios.
+    Returns the stops and the ratios."""
     med = _clean_median(laps)
     kind = pd.Series(
         [timelines[r].get(l, "GREEN") for r, l in zip(laps["RaceId"], laps["LapNumber"])], index=laps.index
@@ -119,6 +120,13 @@ def fit_components(laps: pd.DataFrame, timelines: dict[int, pd.Series]) -> Compo
     stops = stops[(stops["InKind"] != "RED") & (stops["OutKind"] != "RED") & (stops["InLap"] > 1)]
     expected = stops["Base"] * (stops["InKind"].map(ratio) + stops["OutKind"].map(ratio))
     stops["Loss"] = stops["InTime"] + stops["OutTime"] - expected
+    return stops, ratio
+
+
+def fit_components(laps: pd.DataFrame, timelines: dict[int, pd.Series]) -> Components:
+    """Pit loss, neutralised-lap pace and SC spacing from the races in `laps` (which must not
+    include the race being replayed)."""
+    stops, ratio = stop_losses(laps, timelines)
     green = stops[(stops["InKind"] == "GREEN") & (stops["OutKind"] == "GREEN")]
     neutral = {k: float(g["Loss"].median()) for k, g in stops[stops["InKind"].isin(["SC", "VSC"])].groupby("InKind")}
 
@@ -464,17 +472,10 @@ def _overlap(start: np.ndarray, end: np.ndarray, periods: list[tuple[float, floa
     return total
 
 
-def replay(laps: pd.DataFrame, cut: int, model: Linear | None, comps: Components, timeline: pd.Series,
-           pace: str = "model", monotone: bool = False, offsets: str = "all",
-           traffic: "Traffic | None" = None, vsc_periods: list | None = None) -> pd.DataFrame:
-    """Predicted end time (seconds on the race clock) of every lap from the cut for each car
-    running at the cut. Ends at the lap before the first red flag after the cut.
-
-    With `vsc_periods` (hindsight: the actual VSC spans as UTC timestamps), each car's lap is
-    slowed by the share of it actually under VSC (`comps.vsc_slope`), and a stop's loss falls
-    by `comps.vsc_loss_drop` times the in-lap's VSC share; otherwise VSC is a whole-lap ratio
-    by the leader's lap. With `traffic`, a car starting a green lap within the traffic window
-    of the car ahead either passes it (pass model) or is held behind it."""
+def replay_inputs(laps: pd.DataFrame, cut: int, model: Linear | None, comps: Components, timeline: pd.Series,
+                  pace: str = "model", monotone: bool = False, offsets: str = "all",
+                  traffic: "Traffic | None" = None, vsc_periods: list | None = None) -> dict:
+    """Everything the replay loop needs, as lap x car grids (see `replay`)."""
     laps = laps.sort_values(["DriverNumber", "LapNumber"])
     at_cut = laps[(laps["LapNumber"] == cut) & laps["LapStart"].notna()]
     cars = sorted(at_cut["DriverNumber"])
@@ -495,15 +496,34 @@ def replay(laps: pd.DataFrame, cut: int, model: Linear | None, comps: Components
     if vsc_periods is not None:
         kind = kind.replace("VSC", "GREEN")  # handled by time below
     track = str(laps["Track"].iloc[0])
-    base = future["Green"] * kind.map(comps.ratio).fillna(1.0)
+    ratio = kind.map(comps.ratio).fillna(1.0)
+    base = future["Green"] * ratio
     loss = np.where(future["PitIn"], [comps.loss(track, k) for k in kind], 0.0)
-    cols = {"Base": base, "Loss": loss, "PitIn": future["PitIn"].astype(float), "PitOut": future["PitOut"].astype(float)}
+    cols = {"Base": base, "Loss": loss, "PitIn": future["PitIn"].astype(float), "PitOut": future["PitOut"].astype(float),
+            "Green": future["Green"], "Ratio": ratio}
     grids = {
         name: pd.DataFrame({"DriverNumber": future["DriverNumber"], "LapNumber": future["LapNumber"], "V": values})
         .pivot(index="LapNumber", columns="DriverNumber", values="V").reindex(columns=cars)
         for name, values in cols.items()
     }
     vsc = [((a - clock0).total_seconds(), (b - clock0).total_seconds()) for a, b in (vsc_periods or [])]
+    return {"cars": cars, "t0": t0, "clock0": clock0, "frame": frame, "future": future, "grids": grids,
+            "vsc": vsc, "track": track, "last": last}
+
+
+def replay(laps: pd.DataFrame, cut: int, model: Linear | None, comps: Components, timeline: pd.Series,
+           pace: str = "model", monotone: bool = False, offsets: str = "all",
+           traffic: "Traffic | None" = None, vsc_periods: list | None = None) -> pd.DataFrame:
+    """Predicted end time (seconds on the race clock) of every lap from the cut for each car
+    running at the cut. Ends at the lap before the first red flag after the cut.
+
+    With `vsc_periods` (hindsight: the actual VSC spans as UTC timestamps), each car's lap is
+    slowed by the share of it actually under VSC (`comps.vsc_slope`), and a stop's loss falls
+    by `comps.vsc_loss_drop` times the in-lap's VSC share; otherwise VSC is a whole-lap ratio
+    by the leader's lap. With `traffic`, a car starting a green lap within the traffic window
+    of the car ahead either passes it (pass model) or is held behind it."""
+    inp = replay_inputs(laps, cut, model, comps, timeline, pace, monotone, offsets, traffic, vsc_periods)
+    cars, t0, grids, vsc, track = inp["cars"], inp["t0"], inp["grids"], inp["vsc"], inp["track"]
 
     clock = t0.to_numpy(dtype=float).copy()
     behind = np.full(len(cars), -1)  # car each car is held behind (cumulative rule)
