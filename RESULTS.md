@@ -80,6 +80,8 @@ Brazil 32 of 35, Australia 4 of 36.
 
 ## 2026-11-05: Data quality audit, all 46 races of 2023-24
 
+**Superseded by the 2026-12-23 audit below.** Kept as the record of the first run.
+
 Setup: `scripts/audit_races.py`, full output in `notes/race_audit.csv`. Every stop checked
 against Jolpica, every stint boundary against its stop. Only a boundary exactly one lap before
 its stop is corrected, each one logged in `notes/stint_corrections.csv`. Anything else
@@ -191,3 +193,118 @@ own tyres back. Other flag counts in the 9 races did not change.
 
 Rain-reported laps on slicks stay in the dry model by default: 451 in usable races (British
 2024 193, Dutch 2023 150, Belgian 2023 105, Canadian 2024 3).
+
+## 2026-12-23: Data quality audit rerun, all 46 races of 2023-24
+
+Setup: `scripts/audit_races.py` at commit 73ae51a,
+full output in `notes/race_audit.csv` and `notes/stint_corrections.csv`. Changes since the
+2026-11-05 run: Jolpica stops stand in where OpenF1 has no pit table (2023 rounds 1-6), stint
+fixes are logged by kind (`off_by_one`, `red_flag_change`, `phantom_stint`, `dropped_car`),
+red flags after the chequered flag are ignored, and races in `reference/manual_quarantine.csv`
+are quarantined whatever the checks say.
+
+| Metric | Value |
+|---|---|
+| Races audited | 46 |
+| Pass | 28 |
+| Corrected | 16 |
+| Quarantined | 2 (both manual: Australia 2023, Canada 2023) |
+| Usable races | 44 |
+| Usable laps | 48,764 (45,774 not on inter/wet) |
+| OpenF1 pit stops matching Jolpica | 1518 / 1518, over the 40 races with a pit table |
+| Races with Jolpica as pit source | 6 (2023 rounds 1-6); their stop check is circular |
+
+Corrections by kind:
+
+| Kind | All races | Usable races |
+|---|---|---|
+| off_by_one | 206 | 121 |
+| red_flag_change | 19 | 16 (all Monaco 2024, lap 1) |
+| phantom_stint | 6 | 6 (Belgium 2024 4, Qatar 2024 2) |
+| dropped_car | 21 | 20 |
+
+Status changes against 2026-11-05 (37 to 44 usable):
+
+| Race | Was | Now | Why |
+|---|---|---|---|
+| 2023 Bahrain, Saudi, Azerbaijan, Miami | quarantined | pass | Jolpica stops replace the missing pit table |
+| 2023 Monaco | quarantined | corrected | same, plus 37 off_by_one against Jolpica stops |
+| 2023 Australia | quarantined | quarantined | now for the manual reason, not the missing pit table |
+| 2024 Belgium | quarantined | corrected | lap 45 stints of a 44-lap race logged as phantom_stint |
+| 2024 Qatar | quarantined | corrected | 2 lap-1 retirements: phantom_stint + dropped_car, UNKNOWN never reaches laps |
+| 10 races* | pass | corrected | only dropped_car: cars with no timed lap (DNS or lap-1 out) |
+
+\* 2023 Belgian, Italian, Singapore, Qatar, São Paulo; 2024 Japanese, British, Mexico City,
+São Paulo, Abu Dhabi. These cars contributed no laps before either.
+
+Monaco 2024: 23 corrections before, now 16 red_flag_change (every lap-1 tyre swap under the red
+flag) + 7 off_by_one (later stops, e.g. VER lap 52, HAM lap 51) + 4 dropped_car. The swapped
+tyre's TyreLife counts from lap 1, the restart lap in OpenF1 (LEC HARD: 1, 2, 3).
+
+TyreLife bias check: after an off_by_one fix, the next stint starts at OpenF1 age 0 in 74% of
+164 cases and age 1 in 15%, against 9% age 1 for the other 1415 dry stints. No sign that the
+fix leaves TyreLife a lap high.
+
+| Year | Round | Race | Status | Pit source | Stops | off_by_one | red_flag | phantom | dropped |
+|---|---|---|---|---|---|---|---|---|---|
+| 2023 | 1 | Bahrain | pass | Jolpica | 50 | 0 | 0 | 0 | 0 |
+| 2023 | 2 | Saudi Arabian | pass | Jolpica | 24 | 0 | 0 | 0 | 0 |
+| 2023 | 3 | Australian | quarantined | Jolpica | 65 | 54 | 3 | 0 | 1 |
+| 2023 | 4 | Azerbaijan | pass | Jolpica | 23 | 0 | 0 | 0 | 0 |
+| 2023 | 5 | Miami | pass | Jolpica | 20 | 0 | 0 | 0 | 0 |
+| 2023 | 6 | Monaco | corrected | Jolpica | 37 | 37 | 0 | 0 | 0 |
+| 2023 | 7 | Spanish | pass | OpenF1 | 43 | 0 | 0 | 0 | 0 |
+| 2023 | 8 | Canadian | quarantined | OpenF1 | 33 | 31 | 0 | 0 | 0 |
+| 2023 | 9 | Austrian | pass | OpenF1 | 63 | 0 | 0 | 0 | 0 |
+| 2023 | 10 | British | pass | OpenF1 | 24 | 0 | 0 | 0 | 0 |
+| 2023 | 11 | Hungarian | pass | OpenF1 | 36 | 0 | 0 | 0 | 0 |
+| 2023 | 12 | Belgian | corrected | OpenF1 | 37 | 0 | 0 | 0 | 1 |
+| 2023 | 13 | Dutch | pass | OpenF1 | 101 | 0 | 0 | 0 | 0 |
+| 2023 | 14 | Italian | corrected | OpenF1 | 25 | 0 | 0 | 0 | 1 |
+| 2023 | 15 | Singapore | corrected | OpenF1 | 25 | 0 | 0 | 0 | 1 |
+| 2023 | 16 | Japanese | pass | OpenF1 | 43 | 0 | 0 | 0 | 0 |
+| 2023 | 17 | Qatar | corrected | OpenF1 | 54 | 0 | 0 | 0 | 1 |
+| 2023 | 18 | United States | pass | OpenF1 | 36 | 0 | 0 | 0 | 0 |
+| 2023 | 19 | Mexico City | pass | OpenF1 | 38 | 0 | 0 | 0 | 0 |
+| 2023 | 20 | São Paulo | corrected | OpenF1 | 67 | 0 | 0 | 0 | 3 |
+| 2023 | 21 | Las Vegas | pass | OpenF1 | 31 | 0 | 0 | 0 | 0 |
+| 2023 | 22 | Abu Dhabi | pass | OpenF1 | 37 | 0 | 0 | 0 | 0 |
+| 2024 | 1 | Bahrain | pass | OpenF1 | 43 | 0 | 0 | 0 | 0 |
+| 2024 | 2 | Saudi Arabian | pass | OpenF1 | 19 | 0 | 0 | 0 | 0 |
+| 2024 | 3 | Australian | corrected | OpenF1 | 36 | 36 | 0 | 0 | 0 |
+| 2024 | 4 | Japanese | corrected | OpenF1 | 54 | 0 | 0 | 0 | 2 |
+| 2024 | 5 | Chinese | pass | OpenF1 | 40 | 0 | 0 | 0 | 0 |
+| 2024 | 6 | Miami | pass | OpenF1 | 28 | 0 | 0 | 0 | 0 |
+| 2024 | 7 | Emilia Romagna | pass | OpenF1 | 27 | 0 | 0 | 0 | 0 |
+| 2024 | 8 | Monaco | corrected | OpenF1 | 23 | 7 | 16 | 0 | 4 |
+| 2024 | 9 | Canadian | corrected | OpenF1 | 42 | 41 | 0 | 0 | 0 |
+| 2024 | 10 | Spanish | pass | OpenF1 | 42 | 0 | 0 | 0 | 0 |
+| 2024 | 11 | Austrian | pass | OpenF1 | 45 | 0 | 0 | 0 | 0 |
+| 2024 | 12 | British | corrected | OpenF1 | 45 | 0 | 0 | 0 | 1 |
+| 2024 | 13 | Hungarian | pass | OpenF1 | 40 | 0 | 0 | 0 | 0 |
+| 2024 | 14 | Belgian | corrected | OpenF1 | 34 | 0 | 0 | 4 | 0 |
+| 2024 | 15 | Dutch | pass | OpenF1 | 26 | 0 | 0 | 0 | 0 |
+| 2024 | 16 | Italian | pass | OpenF1 | 30 | 0 | 0 | 0 | 0 |
+| 2024 | 17 | Azerbaijan | pass | OpenF1 | 22 | 0 | 0 | 0 | 0 |
+| 2024 | 18 | Singapore | pass | OpenF1 | 23 | 0 | 0 | 0 | 0 |
+| 2024 | 19 | United States | pass | OpenF1 | 23 | 0 | 0 | 0 | 0 |
+| 2024 | 20 | Mexico City | corrected | OpenF1 | 21 | 0 | 0 | 0 | 2 |
+| 2024 | 21 | São Paulo | corrected | OpenF1 | 35 | 0 | 0 | 0 | 1 |
+| 2024 | 22 | Las Vegas | pass | OpenF1 | 39 | 0 | 0 | 0 | 0 |
+| 2024 | 23 | Qatar | corrected | OpenF1 | 60 | 0 | 0 | 2 | 2 |
+| 2024 | 24 | Abu Dhabi | corrected | OpenF1 | 28 | 0 | 0 | 0 | 1 |
+
+## 2026-12-23: Train/test split
+
+Setup: `scripts/build_splits.py` from the 2026-12-23 audit, written to `splits.json`. Race level,
+never lap level. Lap counts are laps not on inter/wet tyres, before any other flag.
+
+| Group | Races | Laps | Notes |
+|---|---|---|---|
+| train | 35 | 37,420 | 2023 Bahrain to 2024 Dutch; 5 Jolpica-sourced; 481 rain-reported laps on slicks |
+| test | 8 | 8,354 | 2024 Italy, Azerbaijan, Singapore, USA, Mexico City, Las Vegas, Qatar, Abu Dhabi |
+| wet_check | 1 | | 2024 São Paulo, every lap on inter/wet |
+| quarantined | 2 | | 2023 Australia, 2023 Canada |
+
+All 8 test tracks also appear in the 2023 training races, so the test score measures a new race
+at a known track, not a new track.

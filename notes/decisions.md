@@ -27,7 +27,8 @@ picks its own exclusions. Pit data is never filtered, so stops under SC/VSC stay
 Every race goes through `audit_race`, and `load_model_laps` raises `QuarantinedRace` if it
 fails. Stops must match Jolpica exactly. Each stint boundary is compared to its own stop: a gap
 of 0 is fine, a gap of exactly 1 is corrected and logged, anything else fails the whole race.
-Races without a pit table are quarantined, even where `stints` alone match Jolpica.
+Races without a pit table were quarantined at first, even where `stints` alone matched
+Jolpica. **Replaced on 2026-12-23**, see below.
 
 ## 2026-11-05: Compound pace checks flag, they don't quarantine
 
@@ -39,3 +40,51 @@ out to be timing bias. Neither gates modelling.
 
 `is_wet` is inter/wet compound only and is meant for dry-model exclusion. `is_rain_reported`
 needs 2 consecutive rain samples, is listed in `INFO_COLUMNS` and isn't excluded by default.
+
+## 2026-12-23: Logged stint fixes, Jolpica pit fallback, manual quarantine
+
+Settled with Pranav before this date, recorded here now.
+
+- **Sources stay OpenF1 + Jolpica.** No FastF1 (paid F1TV) and no F1TV cross-check.
+- **Only four logged corrections are allowed**, all in `pitwall.stints` and all written to
+  `notes/stint_corrections.csv`: `off_by_one`, `red_flag_change` (a tyre swap under a red flag,
+  found from the stop's pit entry time), `phantom_stint` (a stint after the car's last lap) and
+  `dropped_car` (a car with no timed lap). Anything else quarantines the race, unpatched.
+- **Jolpica stops stand in for a missing OpenF1 pit table** (2023 rounds 1-6). For those races
+  the "stops match Jolpica" check is circular and the audit marks them `Pit source = Jolpica`.
+  The stint-boundary check stays independent, since stints still come from OpenF1.
+- **Manual quarantine:** `reference/manual_quarantine.csv` holds races the checks pass but that
+  can't be trusted, each with a reason and evidence: Australia 2023 (red-flag stop laps) and
+  Canada 2023 (Tsunoda's tyres).
+- **UNKNOWN compounds never reach `load_model_laps`**: it raises `QuarantinedRace` if they do.
+- **Pace-order checks never quarantine.** They can't verify compound labels.
+- **Red flags after the chequered flag are ignored** by `red_flag_periods` and
+  `neutralised_periods` (Australia 2023).
+
+## 2026-12-23: Compounds by C-number
+
+S/M/H map to different Pirelli compounds at each race, so models use the C-number from
+`reference/pirelli_allocation.csv` plus a race-level offset. C-numbers are comparable across
+2023-24 only: 2023 introduced a new C1 (the old one became C0), and later seasons change the
+range again.
+
+## 2026-12-23: Rain-reported laps in Phase 1
+
+`is_rain_reported` stays informational in cleaning. Phase 1 training excludes those laps by
+default and reports an include/exclude ablation.
+
+## 2026-12-23: Race-level train/test split (pending Pranav's confirmation)
+
+Built by `pitwall.splits` into `splits.json`, from the audit.
+
+- Split by race, never by lap.
+- Test: the last 8 usable 2024 races with dry laps (Italy to Abu Dhabi).
+- Train: usable races before Italy 2024.
+- wet_check: usable races with no dry laps (Brazil 2024). In neither train nor test.
+- Every test track also appears in 2023, so the score is for a new race at a known track.
+- Races from 2025 on never train the model behind the reported test score. They only go into
+  the final simulator model or a new, later test set.
+
+Once confirmed, the split is frozen. `tests/test_splits.py` fails if a new audit disagrees with
+`splits.json`, but rerunning `build_splits.py` would rewrite both. On confirmation, the exact
+test and train race lists get pinned in a test so that can't happen silently.

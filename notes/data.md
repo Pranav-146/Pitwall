@@ -58,7 +58,22 @@ only needs the APIs once.
 - **Compound names are relative.** SOFT means a different Pirelli compound at different
   tracks, which matters for the cross-race model in Phase 1.
 - **Sector 1 and speed trap fields are often null.**
-- **OpenF1 has no `pit` table for 2023 rounds 1-6.** It answers 404 "No results found".
+- **OpenF1 has no `pit` table for 2023 rounds 1-6.** It answers 404 "No results found". Jolpica stops
+  stand in (`quality.jolpica_pit_stops`). Jolpica times are local clock time on the race date,
+  converted with OpenF1's `gmt_offset`; this would break for a race crossing local midnight,
+  but none of rounds 1-6 does.
+- **OpenF1 `pit.date` is the pit exit time.** `pit_stops` subtracts `pit_duration` (or
+  `lane_duration`) to get entry, within about 1s of Jolpica. Red-flag stops have very long
+  durations (Monaco 2024: 2372s), since cars sat in the pit lane.
+- **A red flag can follow the chequered flag.** Australia 2023 shows CHEQUERED at 07:35:58 UTC
+  and RED at 07:37:06. Race control is cut at the first chequered flag, so that race had 3 red
+  flags, not 4.
+- **Red-flag tyre swaps are zero-length stints** (`lap_end = lap_start - 1`). Monaco 2024 has 16
+  on lap 1. They are logged as `red_flag_change` and the new tyre keeps lap 1.
+- **Lap-1 retirements and non-starters have no timed lap.** 21 cars in 2023-24, dropped and
+  logged as `dropped_car`.
+- **Lap 1 of a red-flagged race can carry no data or the wrong time.** Australia 2023: car 16's
+  lap 1 is stamped at the final restart (07:33 UTC), and 2 cars have no lap 1 start.
 - **OpenF1 lists the cancelled 2023 Imola race**, with `is_cancelled` set. `race_calendar`
   drops it and joins to Jolpica rounds by order, because Las Vegas 2024 is dated a day apart.
 - **`stints` can run past the race.** Belgium 2024 has a lap 45 stint for 4 cars in a 44-lap
@@ -84,8 +99,9 @@ and Canada exercises the wet path.
 
 ### Mismatch log
 
-- **One lap early stints:** Canada 2023 (31 stops), Australia 2024 (36), Monaco 2024 (23),
-  Canada 2024 (41). `pit` agrees with Jolpica on all of them, so `stints` is the wrong table.
+- **One lap early stints:** Canada 2023 (31 stops), Australia 2024 (36), Monaco 2024 (7, after
+  the 16 red-flag swaps are taken out), Canada 2024 (41), and with Jolpica stops Monaco 2023 (37)
+  and Australia 2023 (54). `pit` agrees with Jolpica on all of them, so `stints` is the wrong table.
   The in-lap got the next stint's compound and TyreLife reset a lap early. Corrected in
   `load_laps`, and every correction is in `stint_corrections.csv`. Canada 2024's 82 and 102
   counts above are this one fault counted from both sides, plus lap 1 in the out-lap check.
@@ -107,3 +123,35 @@ verify them race by race (see `RESULTS.md`). Used-set ages aren't part of the au
 stints none is negative and 11 start over 10 laps old, 5 of them inters at Dutch 2023. The oldest
 is Leclerc on a 25-lap hard at Spain 2023, which is unverified. An error on a single stint would
 pass everything here.
+
+## Pirelli compound allocation check (2026-12-23)
+
+`reference/pirelli_allocation.csv` was first filled from Wikipedia (all 46 rows), though the
+plan was Pirelli's own race previews. 10 races were checked against press.pirelli.com, chosen
+across both years and including 3 test races. All 10 match, and those rows now cite Pirelli
+(`source = pirelli_preview`). The other 36 still rest on Wikipedia only.
+
+| Race | Pirelli says | CSV | Page |
+|---|---|---|---|
+| 2023 Dutch | C1, C2, C3 | C1/C2/C3 | news-and-tyre-choices-for-zandvoort-and-monza (31 Jul 2023) |
+| 2023 Italian | C3, C4, C5 | C3/C4/C5 | same page |
+| 2023 Japanese | C1/C2/C3 ("just like Japan") | C1/C2/C3 | unchanged-nominations-for-singapore-japan-and-qatar (30 Aug 2023) |
+| 2023 Qatar | C1 hard, C2 medium, C3 soft | C1/C2/C3 | same page |
+| 2023 Mexico City | C3 hard, C4 medium, C5 soft | C3/C4/C5 | more-strategies-possible-in-mexico (24 Oct 2023) |
+| 2024 Hungarian | C3 hard, C4 medium, C5 soft | C3/C4/C5 | a-summer-classic-at-the-hungaroring (15 Jul 2024) |
+| 2024 Italian, Azerbaijan, Singapore | C3 hard, C4 medium, C5 soft | C3/C4/C5 | a-soft-september-for-pirelli (30 Jul 2024) |
+| 2024 São Paulo | C3 hard, C4 medium, C5 soft | C3/C4/C5 | a-difficult-puzzle-in-interlagos (29 Oct 2024) |
+
+Driver compound sequences, Pirelli post-race releases against `load_model_laps`:
+
+| Race | Pirelli | Ours |
+|---|---|---|
+| 2024 Hungary | TSU 29 laps Medium then 41 Hard | MEDIUM 1-29, HARD 30-70 |
+| 2024 Hungary | STR most laps (14) on Soft, longest Medium 31 | SOFT 1-14, MEDIUM 15-45, HARD 46-70 |
+| 2024 Hungary | GAS started on Hard | HARD 1-28 |
+| 2023 Qatar | HAM, BOT, MAG, LAW started on Soft; PER on Hard | BOT, MAG, LAW SOFT; PER HARD; HAM dropped (lap-1 crash) |
+| 2023 Qatar | FIA 18-lap limit per set | longest stint 18 laps |
+
+Watch out when searching: Pirelli reuses headline wording across years, and 3 of the first 10
+search hits were 2026 pages. Check the page date. C-numbers are only comparable within 2023-24,
+because 2023's C1 is a new, softer compound (the old C1 became C0).
