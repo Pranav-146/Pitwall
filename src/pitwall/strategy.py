@@ -18,7 +18,11 @@ WINDOW = 8  # options: the actual in-lap +-8 laps
 MIN_STINT = 3
 CLEAR_P, CLEAR_GAIN = 0.8, 1.0  # "clearly better": beats the actual stop in >= 80% of runs, mean gain >= 1.0s
 QATAR_2023 = 202317  # 18-lap stint limit: out of all strategy evaluation (plan section 5)
-CUT_RANGE = (0.25, 0.65)  # cuts with checked coverage (stage B at 25% and 50%, stage C at 37.5% and 65%)
+# Cuts with checked coverage: 25%, 37.5% and 50% pass. Narrowed from 25-65% after the 65% recheck
+# failed (decisions.md, 2026-12-23); late stops use the 50% cut.
+CUT_RANGE = (0.25, 0.5)
+CHECKED_CUTS = (0.25, 0.375, 0.5)  # each must pass before any answer
+CLEAR_AIR = 3.0  # s: no car this close ahead or behind at the start of any lap in the option window
 
 BASE = rp.Compounds(m=1.2, gap=0.1)
 REQUIRED = {  # each changes one assumption from BASE; a verdict must hold in all of them
@@ -42,8 +46,20 @@ def cut_weight(total: int, cut: int) -> float:
     return float(np.clip((cut - lo) / (hi - lo), 0.0, 1.0))
 
 
-def in_range(total: int, cut: int, cut_range: tuple[float, float] = CUT_RANGE) -> bool:
-    return ev.cut_lap(total, cut_range[0]) <= cut <= ev.cut_lap(total, cut_range[1])
+def in_range(total: int, cut: int, cut_range: tuple[float, float] | None = None) -> bool:
+    lo, hi = cut_range or CUT_RANGE
+    return ev.cut_lap(total, lo) <= cut <= ev.cut_lap(total, hi)
+
+
+def range_guard(passed: dict[float, bool]) -> tuple[bool, str]:
+    """Stage C answers need a pass at every checked cut in CUT_RANGE (25%, 37.5%, 50%). A cut
+    outside the range (65%) is reported but doesn't block."""
+    need = [c for c in CHECKED_CUTS if CUT_RANGE[0] <= c <= CUT_RANGE[1]]
+    missing = [c for c in need if c not in passed]
+    failed = [c for c in need if c in passed and not passed[c]]
+    if missing or failed:
+        return False, f"checked cuts missing {missing}, failed {failed}"
+    return True, "ok"
 
 
 # --- Plans ----------------------------------------------------------------------------------
@@ -122,13 +138,25 @@ def options(laps: pd.DataFrame, car: int, in_lap: int, timeline: pd.Series, long
     return out
 
 
-def stop_cut(total: int, in_lap: int, cut_range: tuple[float, float] = CUT_RANGE) -> int | None:
+def stop_cut(total: int, in_lap: int, cut_range: tuple[float, float] | None = None) -> int | None:
     """The cut for a stop: the lap of the earliest option (in_lap - WINDOW), moved up to the
-    lowest checked cut and down to the highest. None if the actual stop is before the range."""
+    lowest checked cut and down to the highest (50%: a late stop then has more than WINDOW
+    simulated laps before it). None if the actual stop is before the range."""
+    cut_range = cut_range or CUT_RANGE
     lo, hi = ev.cut_lap(total, cut_range[0]), ev.cut_lap(total, cut_range[1])
     if in_lap < lo:
         return None
     return int(min(max(in_lap - WINDOW, lo), hi))
+
+
+def clear_air(laps: pd.DataFrame, car: int, opts: list[int]) -> bool:
+    """Section 5's fallback: no car within CLEAR_AIR seconds ahead or behind `car` at the start
+    of any lap from the first to the last option (actual lap starts, cars on the same lap)."""
+    rows = laps[laps["LapNumber"].between(min(opts), max(opts)) & laps["LapStart"].notna()]
+    own = rows[rows["DriverNumber"] == car].set_index("LapNumber")["LapStart"]
+    other = rows[rows["DriverNumber"] != car]
+    gap = (other["LapStart"] - other["LapNumber"].map(own)).dt.total_seconds().abs()
+    return bool(len(own)) and not (gap <= CLEAR_AIR).any()
 
 
 # --- Comparing options ----------------------------------------------------------------------

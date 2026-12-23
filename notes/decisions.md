@@ -573,3 +573,30 @@ Full text in `notes/phase2_stage_c.md`; fixed now and not changed after the firs
   missed).
 - By the rule above, stage C stopped: no undercut check, sanity check or examples run.
   Waiting for Pranav's decision; nothing fixed.
+
+## 2026-12-23: Stage C answer range narrowed to 25-50% (after the 65% recheck failed)
+
+- **Pranav's decision:** stage C answers are limited to cuts at 25-50% distance. No late-cut
+  fix attempt in v1. The range was narrowed **after** the 65% recheck failed. That result
+  stays reported as a FAIL (gaps 0.519/0.728/0.889).
+- Each checked cut inside the range passes when judged on its own (coverage and both score
+  rules; 25% and 50% from recheck 1's records, no rerun):
+  - 25%: gaps 0.581/0.843/0.946, positions 0.562/0.831/0.974;
+  - 37.5%: gaps 0.549/0.828/0.944, positions 0.557/0.814/0.950;
+  - 50%: gaps 0.558/0.812/0.933, positions 0.534/0.801/0.962.
+- **Code:**
+  - `strategy.CUT_RANGE = (0.25, 0.5)`; late stops use the 50% cut.
+  - Still 586 eligible stops; 131 now start from an earlier cut, with more than 8 simulated
+    laps before the real stop, and say so in each answer.
+  - The step guard needs passes at 25%, 37.5% and 50%; 65% is outside the range.
+  - The saved recheck files are not edited or rerun.
+- **Undercut check:**
+  - Only pairs whose cut is in 25-50% are scored: 71 pairs in 20 races.
+  - 36 pairs at 50-65% and 175 before 25% are reported as information only.
+  - A pair's cut is never moved (the check needs the real gap at A's stop). Rules unchanged.
+  - If it fails: stop before the sanity check, and describe it as "not shown to work on 71
+    pairs" with the difference, SE and calibration.
+  - Answers are then limited to clear-air stops (45 of 586), and the examples come from them.
+- **Sanity check:** still all 586 stops, and the 25% stop rule is based on all 586. Verdict
+  shares and best shift are also reported for clear-air vs the rest, and for late (more than
+  8 simulated laps before the stop) vs the rest.

@@ -37,7 +37,9 @@ give those cars a finish time.
 - **The cut** is the lap of the earliest option (state known up to the end of the lap
   before), with two changes:
   - it's moved up to the lowest checked cut (25%), and options before it are dropped;
-  - it's moved down to the highest checked cut (65%) for late stops.
+  - it's moved down to the highest checked cut (50%) for late stops. Those then have more than
+    8 simulated laps before the real stop, and each answer says the traffic before the stop
+    is simulated too (131 of the 586 stops).
   - Stops before 25% distance get no answer (section 4).
 - An option is the actual laps with that car's plan columns rebuilt around the moved stop
   (`strategy.move_stop`). Only `PLAN_COLUMNS` from the cut on change, so the replay's leakage
@@ -92,6 +94,17 @@ These apply to every car, not only the driver whose stop moves.
 
 ## 4. Coverage rechecks (before any strategy answer)
 
+**Range narrowed after the rechecks (2026-12-23).** The 65% recheck failed: gap coverage
+0.519/0.728/0.889, missing the 80% and 95% limits. It stays reported as a FAIL. Each checked
+cut inside 25-50% passes when judged on its own:
+- 25%: gaps 0.581/0.843/0.946, positions 0.562/0.831/0.974;
+- 37.5%: gaps 0.549/0.828/0.944, positions 0.557/0.814/0.950;
+- 50%: gaps 0.558/0.812/0.933, positions 0.534/0.801/0.962.
+
+So answers are limited to cuts at 25-50% distance, by Pranav's decision. There's no late-cut
+fix attempt in v1. The step guard needs passes at 25%, 37.5% and 50%; 65% is outside the
+range. The text below is the rule as first written, with the range updated.
+
 **Recheck rule (for these rechecks only; set 2026-12-23 after seeing stage B's 0.581):**
 - These rechecks ask whether a stage C change made the simulator worse, starting from 0.581.
 - 50% gap coverage must be between 0.42 and 0.60.
@@ -121,8 +134,8 @@ These apply to every car, not only the driver whose stop moves.
   - Noise pool, pit residuals and retirement hazard don't depend on the cut.
 - Baselines: deterministic A2 at the same cut, and A2 plus the other races' A2 errors at that
   cut.
-- **Answers are limited to cuts between 25% and 65% distance**, the range checked. Stops
-  before 25% get no answer. Below 25% the variances are held at their 25% values, which is
+- **Answers are limited to cuts between 25% and 50% distance** (narrowed from 25-65% after
+  the 65% recheck failed). Stops before 25% get no answer. Below 25% the variances are held at their 25% values, which is
   unchecked.
 
 ## 5. Undercut check (before any strategy answer)
@@ -140,8 +153,11 @@ Kept as proposed, with the case definition reproduced exactly.
 - **Simulator:** cut at the start of A's in-lap, hindsight mode with both cars' actual
   stops, stage C draws, base compound settings, 1,000 runs, folds leaving the race out.
   - The prediction is P(A ahead of B at the end of B's out-lap).
-- **Calibrated range:** pairs whose cut (A's in-lap) lies between 25% and 65% distance are
-  scored. The rest are counted and reported separately, not scored.
+- **Calibrated range:** only pairs whose cut (A's in-lap) lies between 25% and 50% distance
+  are scored: 71 pairs in 20 races. A pair's cut is never moved, because the check needs the
+  real gap at A's stop.
+  - 36 pairs at 50-65% and 175 before 25% are simulated and reported separately, as
+    information only.
 - **Baselines** (both leave one race out, fitted on the other races' in-range pairs):
   - (1) the base rate;
   - (2) a gap-only logistic regression on A's gap to B at the start of A's in-lap.
@@ -152,8 +168,13 @@ Kept as proposed, with the case definition reproduced exactly.
       of that model's score;
     - calibration in 5 probability bins is shown, as information.
   - **If it fails:** no undercut or track-position answers. Stop-lap answers are still
-    allowed, flagged, for a driver in clear air (no car within 3s ahead or behind at the
+    allowed, flagged, for a driver in clear air (45 of the 586 stops; no car within 3s ahead
+    or behind at the
     start of any lap in the option window).
+    - The worked examples then come from those stops only.
+    - If the check fails, stage C stops before the sanity check, and the result is described
+      as "not shown to work on 71 pairs" with the difference, SE and calibration table.
+      The rule and the sample don't change.
 - Qatar 2023 (18-lap stint limit) is excluded from all of stage C.
 
 ## 6. Verdicts: "Was lap X optimal?"
@@ -186,7 +207,8 @@ Kept as proposed, with the case definition reproduced exactly.
   - the car running at the cut;
   - no red flag before the out-lap;
   - the actual stop feasible and at least one other option.
-  - Counted before running: **586 stops in 30 races**. 218 more green stops are before 25%
+  - Counted before running: **586 stops in 30 races** (the same 586 with the 25-50% range;
+    131 now start from an earlier cut). 218 more green stops are before 25%
     distance and get no answer.
 - Each runs through the full simulator (base, the six required settings and fuel-only). Each
   race's fold is fitted without it.
@@ -196,7 +218,10 @@ Kept as proposed, with the case definition reproduced exactly.
   - results by compound pair (before → after the stop).
   - For comparison, Pranav's tyre-only check (756 stops, no traffic): median gain 0.4s, mean
     best shift +1.3 laps, 12% with one lap at least 1s better in all seven settings.
-- **Stop rule:** if more than 25% of the eligible stops get verdict a (SC-only included),
+- The sanity check runs on all 586 stops either way: it looks for model faults.
+- **Also reported:** verdict shares and best shift separately for clear-air stops and the
+  rest, and for stops with more than 8 simulated laps before the real stop and the rest.
+- **Stop rule:** if more than 25% of all 586 eligible stops get verdict a (SC-only included),
   that's treated as a likely model fault. Stage C stops there, without worked examples.
 
 ## 8. Three worked examples (rule written before the sanity run)
@@ -221,7 +246,7 @@ Kept as proposed, with the case definition reproduced exactly.
   labelled as such.
 - **Close calls:** anything short of "clearly better" in every required setting is "no clear
   best", not a recommendation.
-- **Stops before 25% or cuts after 65% distance**, stints longer than seen in training, wet
+- **Stops before 25% or cuts after 50% distance**, stints longer than seen in training, wet
   races, laps after a red flag.
 - **Races where the base replay is far off**, flagged on the answer:
   - Bahrain 2023, Monaco 2024, Hungary 2024 and Singapore 2023 have gap errors of 20-40s

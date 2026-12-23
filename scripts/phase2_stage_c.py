@@ -3,8 +3,10 @@ notes/decisions.md and notes/phase2_stage_c.md before any of these runs; each sc
 runs once and saves its output, so --report only rebuilds the text.
 
 --recheck1: stage B's scored run with stage C's draws and base compound settings.
---recheck2: the same at the unused cuts 37.5% and 65%.
---undercut: the undercut natural experiments (pairs with the cut in 25-65% scored).
+--recheck2: the same at the unused cuts 37.5% and 65% (65% failed; the answer range was then
+            narrowed to 25-50%, decisions.md).
+--undercut: the undercut natural experiments (pairs with the cut in 25-50% scored; pairs at
+            50-65% and before 25% reported as information).
 --sanity:   every eligible stop, base + required settings + fuel-only.
 --examples: three worked examples chosen by the rule in phase2_stage_c.md section 8.
 --report:   notes/phase2_stage_c_result.md from the saved outputs.
@@ -165,17 +167,33 @@ def clustered_se(gaps):
     return out
 
 
+def cut_passes():
+    """Pass/fail of each checked cut judged on its own, from the saved recheck files (read only):
+    25% and 50% from recheck 1's records, 37.5% and 65% from recheck 2."""
+    out = {}
+    if OUT["recheck1"].exists():
+        recs = pickle.loads(OUT["recheck1"].read_bytes())["records"]
+        for f in ev.CUTS:
+            out[f] = judge([r for r in recs if r["Cut"] == f])["pass"]
+    if OUT["recheck2"].exists():
+        for f, j in zip(UNUSED_CUTS, pickle.loads(OUT["recheck2"].read_bytes())["judged"].values()):
+            out[f] = j["pass"]
+    return out
+
+
 def require(*steps):
     for step in steps:
         if not OUT[step].exists():
             sys.exit(f"run --{step} first")
         res = pickle.loads(OUT[step].read_bytes())
-        if step.startswith("recheck"):
-            bad = [k for k, v in res["judged"].items() if not v["pass"]]
-            if bad:
-                sys.exit(f"{step} failed at {bad}: stage C stops here (decisions.md)")
+        if step == "undercut" and not res["pass"]:
+            sys.exit("undercut check failed: stopping before the sanity check (decisions.md)")
         if step == "sanity" and res["share_a"] > SANITY_STOP_SHARE:
             sys.exit(f"sanity check: {res['share_a']:.1%} verdict a > 25%: likely model fault, stopping")
+    if any(not st.startswith("recheck") for st in steps):
+        ok, why = sg.range_guard(cut_passes())
+        if not ok:
+            sys.exit(f"coverage rechecks inside the answer range don't all pass ({why}): stage C stops here")
 
 
 def run_once(step, fn):
@@ -210,6 +228,15 @@ def logistic_fit(x, y, iters=50):
     return beta
 
 
+def group_of(total, cut):
+    """Where a pair's cut (A's in-lap) falls. Only "25-50%" is scored; a pair's cut is never moved."""
+    if cut < ev.cut_lap(total, 0.25):
+        return "before 25%"
+    if cut <= ev.cut_lap(total, 0.5):
+        return "25-50%"
+    return "50-65%" if cut <= ev.cut_lap(total, 0.65) else "after 65%"
+
+
 def undercut_one(pair):
     s = state()
     race, A, B, la, lb = pair["RaceId"], pair["A"], pair["B"], pair["InA"], pair["InB"]
@@ -235,6 +262,7 @@ def undercut():
     pairs = pd.concat([sg.undercut_pairs(table[table["RaceId"] == r], tl[r]) for r in races], ignore_index=True)
     totals = table.groupby("RaceId")["TotalLaps"].first()
     pairs["InRange"] = [sg.in_range(int(totals[r]), int(la)) for r, la in zip(pairs["RaceId"], pairs["InA"])]
+    pairs["Group"] = [group_of(int(totals[r]), int(la)) for r, la in zip(pairs["RaceId"], pairs["InA"])]
     with mp.Pool(WORKERS) as pool:
         rows = pool.map(undercut_one, pairs.to_dict("records"))
     d = pd.DataFrame(rows)
@@ -295,7 +323,8 @@ def eligible_stops():
                     continue
                 c = held[held["DriverNumber"] == car].set_index("LapNumber")
                 rows.append({"RaceId": race, "Car": int(car), "Driver": c["Driver"].iloc[0], "InLap": a, "Cut": cut,
-                             "Total": total, "Options": opts,
+                             "Total": total, "Options": opts, "ClearAir": sg.clear_air(held, car, opts),
+                             "Late": a - cut > sg.WINDOW,
                              "Pair": f"{c.loc[a, 'Compound']}->{c.loc[a + 1, 'Compound']}"})
     return pd.DataFrame(rows)
 
@@ -327,7 +356,7 @@ def compare_stop(stop, keep_rows=False):
     fuel = sg.verdict(res[res["Setting"].isin(["fuel only"])].assign(Setting="base"), a, T)
     base = res[res["Setting"] == "base"].set_index("Lap")
     best = int(base["mean"].idxmax()) if base["mean"].max() > 0 else a
-    return {**{k: stop[k] for k in ("RaceId", "Car", "Driver", "InLap", "Cut", "Total", "Pair")},
+    return {**{k: stop[k] for k in ("RaceId", "Car", "Driver", "InLap", "Cut", "Total", "Pair", "ClearAir", "Late")},
             "Verdict": v.kind, "Lap": v.lap, "SCOnly": v.sc_only, "BestGreen": v.best_green,
             "Changes": v.changes, "Best": best, "BestGain": float(max(base["mean"].max(), 0.0)),
             "FuelClear": fuel.changes["base"], "Rows": res if keep_rows else None,
@@ -364,6 +393,8 @@ def pick_examples(d):
 def examples():
     require("recheck1", "recheck2", "undercut", "sanity")
     d = pickle.loads(OUT["sanity"].read_bytes())["stops"]
+    if not pickle.loads(OUT["undercut"].read_bytes())["pass"]:
+        d = d[d["ClearAir"]]  # section 5: only clear-air stops can get an answer
     stops = eligible_stops().set_index(["RaceId", "Car", "InLap"])
     out = []
     for kind, row in pick_examples(d):
@@ -402,23 +433,29 @@ def report():
         r1 = pickle.loads(OUT["recheck1"].read_bytes())
         lines += ["## Recheck 1: stage B's scored run with stage C's draws and base compounds", ""]
         lines += fmt_judged("Cuts 25% and 50%", r1["judged"]["25% and 50%"])
-        lines += ["Stage B fix for reference: positions 0.543/0.833/0.972, gaps 0.581/0.834/0.943.", ""]
+        lines += ["Stage B fix for reference: positions 0.543/0.833/0.972, gaps 0.581/0.834/0.943.", "",
+                  "Each cut judged on its own (same records, no rerun):", ""]
+        for f in ev.CUTS:
+            lines += fmt_judged(f"Cut {int(f * 100)}%", judge([r for r in r1["records"] if r["Cut"] == f]))
     if OUT["recheck2"].exists():
         r2 = pickle.loads(OUT["recheck2"].read_bytes())
-        lines += ["## Recheck 2: unused cuts", ""]
+        lines += ["## Recheck 2: unused cuts", "",
+                  "The 65% cut failed, so the answer range was narrowed to 25-50% afterwards (decisions.md). 65% "
+                  "stays reported as a FAIL and is outside the range.", ""]
         for k, j in r2["judged"].items():
             lines += fmt_judged(f"Cut {k}", j)
     if OUT["undercut"].exists():
         u = pickle.loads(OUT["undercut"].read_bytes())
         d, sc = u["pairs"], u["scored"]
-        out_r = d[~d["InRange"]]
+        groups = d[~d["InRange"]].groupby("Group")
         lines += ["## Undercut check", "",
                   f"- Pairs: {len(d)} in {d.RaceId.nunique()} races (Qatar 2023 excluded), success rate "
                   f"{d.Success.mean():.1%}.",
-                  f"- Scored (cut in 25-65%): {len(sc)} pairs in {u['races']} races, success {sc.y.mean():.1%}, "
+                  f"- Scored (cut in 25-50%): {len(sc)} pairs in {u['races']} races, success {sc.y.mean():.1%}, "
                   f"mean simulated P {sc.P.mean():.3f}.",
-                  f"- Outside the range, not scored: {len(out_r)} pairs, success {out_r.Success.mean():.1%}, mean "
-                  f"simulated P {out_r.P.mean():.3f}, Brier {((out_r.P - out_r.Success.astype(float)) ** 2).mean():.4f}.",
+                  *[f"- Not scored, information only ({k}): {len(g)} pairs in {g.RaceId.nunique()} races, success "
+                    f"{g.Success.mean():.1%}, mean simulated P {g.P.mean():.3f}, Brier "
+                    f"{((g.P - g.Success.astype(float)) ** 2).mean():.4f}." for k, g in groups],
                   "", "| Brier (mean of races) | Value |", "|---|---|",
                   f"| Simulator | {u['per_race'].B_P.mean():.4f} |", f"| Base rate | {u['per_race'].B_Base.mean():.4f} |",
                   f"| Gap-only logistic | {u['per_race'].B_Logit.mean():.4f} |", "",
@@ -445,6 +482,13 @@ def report():
                   f"under fuel-only: {(d.FuelClear.map(len) > 0).mean():.1%}.",
                   "- Pranav's tyre-only check for comparison (756 stops, no traffic, no cut range): median gain 0.4s, "
                   "mean best shift +1.3 laps, 12% with one lap at least 1s better in all seven settings.", ""]
+        for label, col in (("Clear air", "ClearAir"), ("More than 8 simulated laps before the stop", "Late")):
+            for flag, g in d.groupby(col):
+                sh = g["Verdict"].value_counts(normalize=True)
+                lines.append(f"- {label} {'yes' if flag else 'no'} ({len(g)} stops): a {sh.get('a', 0):.1%}, "
+                             f"b {sh.get('b', 0):.1%}, c {sh.get('c', 0):.1%}; best shift mean {g.Shift.mean():+.2f} "
+                             f"laps, median {g.Shift.median():+.1f}.")
+        lines.append("")
         by = d.groupby("Pair").agg(Stops=("Verdict", "size"), A=("Verdict", lambda v: (v == "a").mean()),
                                    B=("Verdict", lambda v: (v == "b").mean()), C=("Verdict", lambda v: (v == "c").mean()),
                                    MeanShift=("Shift", "mean"), MedianGain=("BestGain", "median"))
@@ -462,7 +506,9 @@ def report():
             lines += [f"### {ex['Driver']} ({ex['Car']}), race {ex['RaceId']}, stop on lap {ex['InLap']} "
                       f"({ex['Pair']}), class {kind}", "",
                       f"Cut lap {ex['Cut']} of {ex['Total']}. Verdict: **{verdict_text(ex)}**. Best green-flag option: "
-                      f"lap {ex['BestGreen']}.", "",
+                      f"lap {ex['BestGreen']}." + (" The cut is the 50% lap, so the traffic before the stop is "
+                                                   "simulated too." if ex["Late"] else "")
+                      + ("" if ex["ClearAir"] else " Not in clear air."), "",
                       "| Lap | Mean gain (s) | 80% range | P(beats actual) | Mean position (actual / option) |",
                       "|---|---|---|---|---|"]
             for lap, r in base.sort_index().iterrows():

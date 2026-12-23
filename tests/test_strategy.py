@@ -139,7 +139,7 @@ def test_cut_weight_and_stop_cut():
     assert sg.cut_weight(60, 15) == 0.0 and sg.cut_weight(60, 30) == 1.0 and sg.cut_weight(60, 50) == 1.0
     assert sg.cut_weight(60, 22) == pytest.approx(7 / 15)
     assert sg.stop_cut(60, 14) is None  # before 25% distance
-    assert sg.stop_cut(60, 20) == 15 and sg.stop_cut(60, 30) == 22 and sg.stop_cut(60, 55) == 39
+    assert sg.stop_cut(60, 20) == 15 and sg.stop_cut(60, 30) == 22 and sg.stop_cut(60, 55) == 30
 
 
 def result_rows(setting_rows):
@@ -165,3 +165,24 @@ def test_verdicts_are_checked_in_order():
     both = {"base": {20: (5.0, 0.95), 18: (1.5, 0.85)}}
     v = sg.verdict(result_rows(both), 22, sc)
     assert v.kind == "a" and v.lap == 20 and v.sc_only and v.best_green == 18
+
+
+def test_the_range_guard_needs_every_checked_cut_inside_the_range():
+    assert sg.CUT_RANGE == (0.25, 0.5)
+    ok = {0.25: True, 0.375: True, 0.5: True, 0.65: False}  # 65% is outside the range: doesn't block
+    assert sg.range_guard(ok)[0]
+    assert not sg.range_guard({**ok, 0.375: False})[0]
+    assert not sg.range_guard({0.25: True, 0.5: True})[0]  # 37.5% missing
+    assert sg.stop_cut(60, 55) == 30  # a late stop uses the 50% cut
+
+
+def test_clear_air_means_no_car_within_3s_at_any_lap_start(setup):
+    _, held, _, _ = setup
+    laps = held.copy()
+    # The synthetic field runs 0.5s apart: nobody is in clear air.
+    assert not sg.clear_air(laps, CAR, [10, 11, 12])
+    # Move car 1 a minute clear of everyone over laps 10-12: clear air there, not over laps 9-12.
+    rows = (laps["DriverNumber"] == CAR) & laps["LapNumber"].between(10, 12)
+    laps.loc[rows, "LapStart"] = laps.loc[rows, "LapStart"] - pd.Timedelta(seconds=60)
+    assert sg.clear_air(laps, CAR, [10, 12])
+    assert not sg.clear_air(laps, CAR, [9, 12])
