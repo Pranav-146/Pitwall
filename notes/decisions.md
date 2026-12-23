@@ -94,3 +94,63 @@ race between groups silently. A new audit that disagrees is a data problem to in
 All tuning and model selection (features, hyperparameters, model family, the rain-reported
 ablation) uses leave-one-race-out CV over the 35 training races. The 8 test races are only for
 final scoring, run once per final model, never for choosing anything.
+
+## 2026-12-23: Phase 1 plan (approved by Pranav with changes)
+
+Order: metrics and baselines with tests, then the linear model, then LightGBM. Stop after
+the linear model's CV for review. The test set isn't run until a model is final.
+
+**Information rules**
+- No future information in any input. `is_slow_outlier` (centred window) never picks laps
+  for baselines, offsets or priors; inputs use `is_slow_trailing`, built from earlier laps
+  only (`pitwall.laptable`). The centred flag may still decide which laps get scored.
+- Weather, when used, is the start-of-race reading or the last reading before the cut lap.
+- In-race inputs are laps before the cut lap L, at 25% and 50% of race distance.
+- Earlier test races may feed driver priors but never model weights. Test scores are also
+  reported with priors frozen before Italy 2024, as a sensitivity check.
+- In CV, anything built from other races (track slopes, driver priors) comes from that
+  fold's own fit, so a held-out race never feeds another race's features in its fold.
+
+**Metrics** (`pitwall.evaluation`)
+- Degradation error: lap time minus the stint baseline (mean of its first 3 usable laps).
+  Two modes: pre-race (only the stint's first 3 laps) and in-race (all laps before L, with
+  the wear slope updated and shrunk toward the pre-race prediction, like driver offsets).
+  Every prediction says whether it holds fuel: flat (none), fuel-only (fixed 3s per race),
+  one average slope (fuel and wear as one net slope), linear (fitted fuel/evolution trend,
+  wear separate).
+- Stop step: for the same driver across a stop, the pace change from the last 3 usable laps
+  of the old stint (within its last 6) to the first 3 of the new (within its first 6), in-
+  and out-laps excluded. The actual step is fuel-corrected at a fixed 3s per race; predicted
+  steps are fuel-free (compound offset + wear). Needed because degradation error cancels
+  compound gaps, and strategy depends on them.
+- Absolute lap time after L, with race and driver offsets from laps before L. Conditional on
+  the actual stops and compounds after L, which must be stated next to the score.
+- Reported per race and per compound with lap counts, known-track vs new-track races (13 of
+  35 training races have no other training race at that track), and with and without the 4
+  training races that used wet tyres (Monaco 2023, Dutch 2023, Canada 2024, Britain 2024).
+  Softs in the test set are too few for strong conclusions (160 of 7,105 clean dry laps, 87
+  from Singapore).
+
+**Models**
+- Baselines: flat, fuel-only, one average slope; naive for absolute (each driver's median of
+  their last 5 usable laps before L). A model only counts if it beats them.
+- Linear: race-lap effects (fuel, evolution, base pace), driver-within-race effects, an
+  explicit pace offset per C-number, a wear slope (and curvature) per C-number, and a
+  mean-zero race slope. Wear is identified from cars on different tyre ages on the same lap.
+- LightGBM on the linear model's residuals, with no monotonic constraint, since that would
+  block correcting an overestimated slope. Instead the total predicted wear curve is checked
+  for sense.
+- Driver priors: driver-within-race effects (already corrected for compound, tyre age and
+  fuel) over the driver's last 3 races, skipping races with over half their laps on wet
+  tyres. A driver with none gets their team's mean over its last 3 races; with no team
+  history either (the first race of the data, or a renamed team) the prior is 0, the field
+  median.
+
+**Selection**
+- CV alone picks the final model, including the rain-reported include/exclude ablation.
+  Test scores are only reported, never used to accept, reject or retune a model.
+
+**Found while building**
+- Inside one race, stint effects plus lap effects absorb tyre age completely (age = lap -
+  stint start + constant). The "same-lap" in-race slope update therefore uses driver and
+  lap effects, identified by stops resetting age while laps go on.
