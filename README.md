@@ -17,11 +17,14 @@ leave-one-race-out CV on the 35 training races, then scored once on the 8 test r
 Italy to Abu Dhabi). Three metrics: degradation within a stint, the pace change across a pit
 stop, and absolute lap time after a cut lap (MAE in seconds, mean over races).
 
-| Test (8 races) | Final model | Simple baseline | Races better |
-|---|---|---|---|
-| Stop step | 0.566 | 0.900 (no change) | 7/8 |
-| Degradation, pre-race | 0.663 | 0.747 (no change) | 5/8 |
-| Absolute lap time, from half distance | 0.508 | 0.665 (recent laps + fixed fuel) | 8/8 |
+| Test (8 races), MAE in s | Final model | No change | Average slope | Recent laps + fixed fuel |
+|---|---|---|---|---|
+| Stop step | 0.566 | 0.900 (final better in 7/8) | 0.725 (6/8) | |
+| Degradation, pre-race | 0.663 | 0.747 (5/8) | 0.653 (3/8) | |
+| Absolute lap time, from half distance | 0.508 | | | 0.665 (8/8) |
+
+The model clearly beats "no change" on pit stop steps. It does **not** beat one average slope
+on pre-race degradation.
 
 - Separating tyre age from fuel is what works. Fixed effects for each lap of each race absorb
   fuel and track evolution, so wear comes from cars on different tyre ages on the same lap.
@@ -30,8 +33,9 @@ stop, and absolute lap time after a cut lap (MAE in seconds, mean over races).
 - Gradient boosting (LightGBM on out-of-fold residuals) didn't beat the linear model by the
   rule fixed before running it.
 - Where it falls short: late in a race, a fixed fuel slope predicts within-stint degradation
-  better than the fitted model on 6 of 8 test races, and pre-race gains over a fixed fuel slope
-  were much smaller on test than in CV.
+  better than the fitted model on 6 of 8 test races. That is a likely weakness, not a proven
+  one: the 95% interval includes zero, and three races (Mexico City, Abu Dhabi, Singapore)
+  drive most of it. Pre-race gains over simple slopes were much smaller on test than in CV.
 - These are new races at known tracks (all 8 test tracks appear in 2023), and absolute error
   is conditional on the actual stops and compounds.
 

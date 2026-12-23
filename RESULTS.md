@@ -582,10 +582,11 @@ medium-to-hard, 30 hard-to-hard, 26 hard-to-medium; 7 stops involve softs (indic
   in CV). The test races are easier, so compare the gains, not the levels.
 - Pre-race degradation vs flat: -0.085, as expected (-0.085). But the gains over fuel-only
   (-0.019 vs -0.143) and average slope (+0.010 vs -0.121) mostly vanish. **Worse than CV.**
-- In-race degradation at 50%: **worse than CV and worse than the simple baselines.** Fuel-only
-  and average slope beat the final model by 0.05-0.06s, in 6 of 8 races, with intervals
-  excluding zero (CV had the final model 0.06-0.09s better). Late in these races a fixed fuel
-  slope predicts better than the fitted fuel trend plus wear.
+- In-race degradation at 50%: **worse than CV, and a likely (not proven) weakness against the
+  simple baselines.** Fuel-only and average slope beat the final model by 0.05-0.06s, in 6 of
+  8 races (CV had the final model 0.06-0.09s better). The t-intervals include zero (below).
+  Mexico City, Abu Dhabi and Singapore drive most of it: 0.43 of the 0.49s summed per-race loss
+  vs fuel-only, 0.40 of 0.42 vs average slope (Mexico City alone +0.23 / +0.21).
 - Stop step vs flat: -0.333 vs -0.536 expected. A smaller gain, still clear (7/8). Qatar
   (4 stops) is the one race where flat wins.
 - Absolute vs naive + fuel: better than expected (-0.061 / -0.157 vs -0.001 / -0.082).
@@ -593,3 +594,23 @@ medium-to-hard, 30 hard-to-hard, 26 hard-to-medium; 7 stops involve softs (indic
   vs -0.027), and level on absolute (expected slightly worse).
 
 No tuning follows from this. Logged as found.
+
+**95% t-intervals for the test differences** (added 2026-12-23, from the saved results in
+`data/processed/phase1_test.parquet`; mean ± t(7 df) × SE over the 8 races). The percentile
+bootstrap over 8 races in the table above is too narrow: with so few races it ignores the
+uncertainty in the SE itself. Use these.
+
+| Difference (final minus baseline) | Mean | 95% t-interval |
+|---|---|---|
+| Stop step vs flat | -0.333 | -0.635 to -0.032 |
+| Stop step vs average slope | -0.158 | -0.407 to +0.091 |
+| Stop step vs linear, no compound | -0.023 | -0.093 to +0.047 |
+| Pre-race degradation vs flat | -0.085 | -0.228 to +0.058 |
+| Pre-race degradation vs average slope | +0.010 | -0.088 to +0.108 |
+| In-race 50% vs fuel-only | +0.061 | -0.007 to +0.129 |
+| In-race 50% vs average slope | +0.052 | -0.015 to +0.120 |
+| Absolute 25% vs naive + fuel | -0.061 | -0.125 to +0.003 |
+| Absolute 50% vs naive + fuel | -0.157 | -0.250 to -0.065 |
+
+Only stop step vs flat and absolute 50% vs naive + fuel exclude zero. The model doesn't beat
+average slope on pre-race degradation (0.663 vs 0.653, better in 3 of 8 races).
