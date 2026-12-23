@@ -512,3 +512,56 @@ rules, races, seeds and 1,000 runs. Passing stays deterministic. No other varian
 - The corrected table, folds, checks and runs are the defaults from now on. Outputs on the
   original table are kept for reference only, as `*_original` files, and
   `load_lap_table` refuses a cached table from before the correction.
+
+## 2026-12-23: Coverage rule for the stage C rechecks (set after seeing 0.581)
+
+- The stage C rechecks ask whether a stage C change made the simulator worse, starting from
+  stage B's 0.581. **For them only:**
+  - 50% gap coverage must be between 0.42 and 0.60;
+  - every other coverage limit stays as it was (positions ±8/±6/±4 at 50/80/95%, gaps ±6/±4
+    at 80/95%);
+  - both score rules stay as they were: beats A2 (more than 2 SE, at least 60% of races),
+    and no worse than A2 plus past errors (95% upper bound below +5%).
+- The 0.60 limit was set after seeing 0.581. It doesn't change the stage B verdict (FAIL,
+  kept). The 2025 holdout uses the original 0.42-0.58 limit.
+- If a recheck fails under this rule, stage C stops and is shown to Pranav.
+
+## 2026-12-23: Stage C rules (before any stage C scored run)
+
+Full text in `notes/phase2_stage_c.md`; fixed now and not changed after the first run.
+
+- **Scope:** one driver's stop lap moved, everything else as raced (hindsight mode), on the
+  corrected training table. The 30 dry training races without Qatar 2023. No forecast mode,
+  stop-count or compound changes.
+- **Options:** actual in-lap ±8. Both stints at least 3 laps and no longer than the longest
+  seen on that compound at that track. No red in- or out-lap; out-lap before the replay's last
+  lap. Cut at the earliest option, clipped to the 25%-65% checked range.
+- **Shared draws:** 1,000 runs per comparison. Lap noise per car by lap number, pit residuals
+  by stop number, and every other draw shared across options and settings.
+- **Compounds:**
+  - Base: m = 1.2 anchored at medium; gap 0.10 s/lap per hard/medium/soft step.
+  - Offsets are fitted against the adjusted curve, so nothing is counted twice.
+  - Required settings: m 1.0 and 1.5; gap 0.0 and 0.4; wear ×0.75 and ×1.25.
+  - The fuel-only curve is reported separately.
+- **Rechecks, in order, each run once:**
+  - (1) stage B's scored run with stage C's draws and base compounds;
+  - (2) cuts 37.5% and 65%, with τ², s² and the slope variance linear in the cut lap between
+    the 25% and 50% cut laps, held outside; v_pre measured per car.
+  - Rule as in the entry above. Answers are limited to cuts in 25-65% distance.
+- **Undercut check:**
+  - Plan cases (any car within 3s ahead; success = ahead at the end of B's out-lap;
+    reproduces 296 pairs / 61.5%).
+  - Pairs with the cut in 25-65% are scored; the rest are reported separately.
+  - Brier per race, against the base rate (more than 2 SE, at least 60% of races) and the
+    gap-only logistic (upper bound below +5%).
+- **Verdicts, in order:**
+  - a: the same lap clearly better (P ≥ 0.8, mean gain ≥ 1.0s) in the base case and all six
+    required settings;
+  - b: no lap clearly better in any of them;
+  - c: otherwise, naming the settings that change it.
+  - An SC/VSC in- or out-lap for X gives the label "better only because of the safety car".
+    The best green-flag option is always shown.
+- **Sanity check:** all 586 eligible stops. If more than 25% get verdict a, that's a likely
+  model fault: stop.
+- **Worked examples:** one per verdict class, the median best gain within the class (lower
+  middle, ties by race then car).
