@@ -368,3 +368,59 @@ are explanation only.
   offsets, cumulative pass rule with holding, time-based VSC. Known weakness: the pass rule
   under-predicts passing (507 vs 904 real passes in held-out episodes), and most of the gain
   is from the offsets.
+
+## 2026-12-23: A2 accepted as the base; stage B rules, hindsight mode (fixed before any stage B run)
+
+A2 fix accepted by Pranav as the simulator's base, with PASS_MARGIN = 0.1s kept (Pranav: 0.5
+gives 12.38s and 1.42 places against 12.45s and 1.42, so it isn't driving the result).
+
+Stage B builds hindsight mode only. Forecast mode is a later step with its own approval. The
+full design is in `notes/phase2_stage_b.md` (revised version). The binding rules:
+- **Components**, each fitted leave-one-race-out:
+  - lap noise: block windows from a pool of residuals with the traffic cost and the race's
+    full-race slope removed, centred by race-lap and driver-race;
+  - driver pace shift: normal, variance τ² + v_pre. τ² is from post-cut driver effects with
+    a shared slope, the post-cut noise part removed by simulation, the pre-cut error v_pre
+    from the block pool (serial correlation allowed), by cut;
+  - race wear slope: shared per run, its variance from the same regression minus its noise
+    part, then the non-decreasing constraint;
+  - pit-loss residuals: pooled green-stop residuals around track medians;
+  - random passing: p from expected pace without lap noise, p = 0 without advantage; held if
+    within 1s and no pass is drawn;
+  - pooled retirement hazard: from lap 2.
+
+  Each is checked on its own (LORO) and all checks are reported. A failing component is
+  flagged, not swapped, except passing.
+- **Passing gate:** expected passes on the actual held-out episodes, and mean simulated
+  passes in the full race, both within ±15% of actual totals, plus randomised-PIT 80%
+  coverage of per-race-cut counts within ±10 points. If it fails, the scored run uses the
+  deterministic cumulative rule, flagged. The gate is decided from pass counts only, before
+  any score is looked at.
+- **Positions:** all cars running at the cut, retirements at the back in both simulation and
+  real result, not conditioned on finishing. Disqualified cars are left out. **Finish
+  gaps:** lead-lap finishers, from the runs where the car finishes (limitation stated).
+- **Rule 1 (coverage):**
+  - positions by randomised PIT: share in the central 50/80/95%, within ±8/±6/±4 points;
+  - raw position intervals: information only;
+  - finish gaps: normal intervals, same margins;
+  - pooled over cars, races and cuts.
+- **Rule 2 (scores):** CRPS for gaps, RPS for positions, per race (mean of cuts).
+  - (a) beats the deterministic A2 prediction by more than 2 SE, paired by race, better in
+    at least 19/31 races;
+  - (b) the upper end of the 95% t-interval for the mean difference against A2 plus its own
+    LORO errors (other races, same cut) is below +5% of that baseline's mean score.
+- **PASS** = Rule 1 at all levels for both, and Rule 2 (a) and (b) for both scores.
+- **This replaces the first proposal's score rule** (beat A2 plus past errors by more than
+  2 SE). That baseline is calibrated by construction on these same races, so beating it
+  clearly isn't a fair bar. The simulator's job is calibrated ranges from components that
+  carry over to other strategies, so it has to be no worse than that baseline, within 5%,
+  and clearly better than a point prediction. Changed by Pranav before any stage B run.
+- **Run:** 1,000 runs per race and cut, fixed seeds, scored once. With every random component
+  off, the simulator must equal the A2 fix replay on all 62 race-cuts (asserted in the run).
+  The spread attribution runs each component alone (explanation only).
+- **If it fails:** stop and report; the one fix (a multiplier on τ fitted without the
+  held-out race) is not run until approved.
+- **Approximation:** the τ² and σ_δ² inputs for each training race-cut come from that race's
+  own LORO model, costs and pool. The held-out race's τ² then averages the other races'
+  inputs. Their models included the held-out race's laps, a second-order effect on a
+  variance parameter; fully nested refits would need 930 model fits.

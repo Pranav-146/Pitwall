@@ -54,6 +54,10 @@ order and gaps at the cut carried forward, and each car's recent median lap ("pa
   vs 904 real passes in held-out races), so track-position answers are still rough.
 - Without the traffic correction, the replay didn't beat pace-only on finish gap error
   (13.9s vs 14.8s, 1.8 SE).
+- These are cross-validated scores on training races (each race replayed with everything
+  fitted without it), reached after several logged attempts (stage A, its fix, A2, its fix),
+  so they are not a clean out-of-sample result. The final check is the 2025 holdout, which
+  hasn't been touched.
 
 ## Data
 

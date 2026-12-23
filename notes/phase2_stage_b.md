@@ -1,127 +1,193 @@
-# Phase 2 stage B proposal: Monte Carlo
+# Phase 2 stage B: Monte Carlo, hindsight mode
 
-Written 2026-12-23, after the A2 fix passed. Proposal only, no stage B code. Training races
-only, no 2025 data, no test races for any choice.
+First written 2026-12-23 after the A2 fix passed. Revised the same day with Pranav's seven
+changes; this version is the one built. Training races only, no 2025 data, no test races for
+any choice. Forecast mode (simulated SC/VSC and a stop rule) is a later step with its own
+approval and is not part of this stage.
 
-**Base:** the A2 fix, deterministic. Fixed tyre model (wear non-decreasing in age),
+**Base:** the A2 fix, deterministic: fixed tyre model (wear non-decreasing in age),
 traffic-costed driver offsets, cumulative pass rule with holding, time-based VSC, SC
-bunching, pit loss by track. Stage B adds randomness around it and checks whether the
-predicted ranges are calibrated.
+bunching, pit loss by track. Stage B adds randomness around it in hindsight mode (actual
+stops, compounds, tyre ages and SC/VSC/red timeline) and checks whether the predicted
+ranges are calibrated.
 
-Every component below is fitted leave-one-race-out (LORO) on the 31 dry training races: a
-replayed race only ever sees components fitted without it. Runs: N = 1,000 per race and cut,
-with fixed seeds. Every comparison between strategies or variants uses the same random
-draws (common random numbers).
+Every component is fitted leave-one-race-out (LORO) on the 31 dry training races: a
+replayed race only sees components fitted without it. 1,000 runs per race and cut, fixed
+seeds, all runs simulated at once with arrays. With every random component switched off the
+simulator must give exactly the A2 fix replay (tested).
 
-## 1. Random components: how each is fitted and checked
+## 1. Random components
 
-| Component | What is drawn, per run | Fitted from (other races only) | Stand-alone check (LORO) |
-|---|---|---|---|
-| **Lap noise** | Each car's lap-time residual on each lap. Drawn as blocks: one stint's sequence of residuals from a training driver, rescaled by the replayed driver's pre-cut residual SD (shrunk to the pooled SD), so serial correlation and heavy tails come with it. In-laps, out-laps and SC laps are excluded from the pool. | Out-of-fold residuals of the tyre model with costed offsets on usable laps | Quantiles of simulated vs actual single-lap and stint-mean residuals on held-out races: coverage of the 80% interval within ±6 points |
-| **Driver pace at the cut** | One offset shift per car per run, held for the rest of the race (section 2) | Pre-cut vs post-cut pace differences in training races | Coverage of each car's post-cut mean pace |
-| **Race wear slope** | One shift of the race's wear slope per run, shared by all cars, then the non-decreasing constraint | Spread of (post-cut fitted race slope − the in-race estimate at the cut) across training race-cuts | Coverage of the race's post-cut slope |
-| **Pit loss** | Each stop's loss: track median plus a residual drawn from the pooled residual distribution (slow stops included). Under VSC, the time-based reduction as now. | Green stops around their track medians; 850 green stops on 31 races | Coverage of held-out stops' losses (80% interval within ±6 points) |
-| **Passing** | Each lap a car is within 1s of a slower-in-expectation car ahead, a pass with probability p from the pass model (p = 0 without a pace advantage). The deterministic cumulative rule is replaced by draws, so the expected number of passes is the sum of p. | Pass model as in A2 | Per-race simulated vs actual pass counts on the actual following episodes: mean error and 80% interval coverage. The cumulative rule under-predicted (507 vs 904), so this is checked first. |
-| **Retirements** | Per car per lap, one pooled hazard (no cause split, no SC link) | Jolpica statuses: retirements after the cut per car-lap | Per-race simulated vs actual retirements: mean and 80% coverage |
-| **SC / VSC** (forecast mode only) | Deployments per lap from a pooled hazard × a shrunk track multiplier, SC and VSC separately; durations from the empirical distribution | Race control timelines | Brier score of P(at least one SC after the cut) and of P(at least one VSC), against the pooled rate; simulated vs actual neutralised laps |
+The variance is split so nothing is counted twice: lap noise holds no pace shift, the driver
+pace shift holds no lap noise and no race-wide slope, and the race slope is fitted on its
+own.
 
-A car that retires in a run is dropped from that run's classification.
+### Lap noise
+- **Pool:** usable laps of the other races. Residual = lap time − (tyre curve + that race's
+  full-race wear slope × tyre age) − fitted traffic cost for its gap to the car ahead. Then
+  centred by race-lap (shared track evolution; it moves every car together and doesn't
+  change gaps) and by driver-race (so it holds no pace shift). Laid end to end in race,
+  driver, stint and lap order.
+- **Draw:** for each stint of a car after the cut, one window of consecutive pool values of
+  the stint's length, from a random start. Within-stint serial correlation and heavy tails
+  come with it. Added on green and VSC laps; not on in-laps, out-laps, SC or restart laps.
+- **Check (held-out race, residuals built the same way):** coverage of the pool's central
+  50/80/95% intervals for single laps, and of the simulated stint-mean intervals for
+  stints with at least 5 usable laps.
 
-## 2. Driver pace uncertainty at the cut
+### Driver pace shift at the cut
+- One shift per car per run, normal, held for the rest of the race.
+- **Measured** per training race-cut on usable laps after the cut (up to the lap before any
+  red flag): e = lap time − traffic cost − the A2 green-lap prediction. Regress e on a
+  driver effect plus one shared tyre-age slope; the driver effects, centred across the
+  race-cut's drivers (at least 5 post-cut laps), are d. The centring removes the race-cut's
+  shared shift, and the shared slope keeps the race slope out of d. Each race-cut's d uses
+  the model, costs and noise pool fitted without that race.
+- **Split:** E[d²] = (1 − 1/k)(τ² + v_pre) + w_post, with k drivers in the race-cut.
+  - w_post is the post-cut lap noise in d: simulated from the noise pool on the driver's
+    actual post-cut laps, through the same regression.
+  - v_pre is the pre-cut estimation error of the offset: the variance of the noise-pool
+    mean over the driver's actual pre-cut usable laps, drawn by stint. That allows for
+    serial correlation.
+  - τ² (by cut, from the other races) = mean of (d² − w_post)/(1 − 1/k) − v_pre, floored at 0.
+- **Shift variance per car:** τ² + v_pre for that car.
+- **σ²/n checked:** v_pre is compared with σ²_lap / n (the iid assumption); the ratio is
+  reported. The n-dependence is checked by n terciles: (d² − w_post)/(1 − 1/k) against
+  τ² + v_pre in each tercile.
 
-Lap noise alone would understate the uncertainty, because a driver's level after the cut is
-not their level before it plus independent noise. The offset itself is an estimate, and pace
-changes after the cut (management, damage, tyres the model doesn't capture).
+### Race wear slope
+- One slope shift δ per run, shared by all cars: δ × tyre age added to the wear before the
+  non-decreasing constraint, then the constraint is applied again.
+- **Measured:** the shared slope from the same post-cut regression, δ̂ per race-cut.
+- **Split:** σ_δ² (by cut, other races) = mean δ̂² − the variance of δ̂ from noise alone
+  (simulated through the same regression), floored at 0.
 
-- For every training race-cut and driver, take d = (post-cut level from usable laps, costed
-  the same way) − (pre-cut costed offset), both against the fold's tyre curve.
-- Model the spread as var(d) = τ² + σ² / n, with n the number of usable pre-cut laps: τ is
-  the real pace change after the cut, σ²/n the estimation error. Fit τ and σ by least squares
-  on the squared d over n bins, LORO.
-- Each run draws one shift per car from a t distribution with that variance (degrees of
-  freedom fitted on the same d; heavy tails are expected from damage and incidents) and keeps
-  it for the whole race.
-- The race wear slope gets the same treatment at race level (one draw per run, shared by all
-  cars).
+### Combined pace check
+On held-out race-cuts, the full simulated post-cut pace (shift + δ × age + lap noise) goes
+through the same regression. Coverage is checked for the actual d (cars) and δ̂ (race-cuts)
+at 50/80/95%.
 
-## 3. Stops in forecast mode under simulated safety cars
+### Pit loss
+- **Draw:** each stop's loss = track median (green stops, other races; pooled if the track
+  is new) + a residual drawn from the other races' green-stop residuals around their track
+  medians, slow stops included. A VSC in-lap still reduces the loss.
+- **Check:** coverage of the held-out race's green stop losses at 50/80/95%.
 
-In forecast mode no stop after the cut is taken from the data. Every car follows one rule,
-fitted on the other training races:
+### Passing
+- **Draw:** on a green lap, a car within 1s of the car ahead (neither pitting, no VSC on
+  its lap) passes with probability p from the pass model. p uses expected pace with no lap
+  noise: the deterministic lap times plus that run's pace shift and slope shift. As in A2,
+  p = 0 without an expected pace advantage.
+- **No pass, no overtake:** a car that starts the lap within the window and draws no pass
+  ends the lap behind that car (held at the A2 minimum gap), whatever its lap noise. A car
+  more than 1s behind at the start of a lap is not held. This is the A2 rule; a pass from
+  more than 1s back in one lap needs a gain of over a second.
+- **The known gap:** summed over held-out following laps, p is about 842 for cars with an
+  expected advantage against 904 real passes. 88 of those passes had no expected
+  advantage, so p = 0 can't produce them. Random passing should therefore under-count
+  passes made from behind a car that wasn't expected to be slower.
+- **Check:**
+  - (a) On the actual held-out following episodes: expected passes Σ over episodes of
+    1 − Π(1 − p), against actual.
+  - (b) In the full simulated race: passes per run against actual passes after the cut
+    (same definition: within 1s at the start of a green lap, ahead at the start of the
+    next).
+  - **Pass:** total within ±15% of actual in both (a) and (b), and randomised-PIT 80%
+    coverage of per-race-cut counts in (b) within ±10 points.
+  - **If it fails:** the scored run uses the deterministic cumulative rule, flagged.
 
-- At the cut, each car's remaining plan is its number of further stops and planned laps. The
-  number of stops is the fewest that finishes without any stint longer than the track's 90th
-  percentile stint for that compound. Planned laps split the remaining distance at the
-  track's median stint lengths. The next compound is the track's most common one for that
-  stint number, with the two-compound rule enforced.
-- **Under a simulated SC or VSC:** a car with a planned stop within k laps pits on the first
-  neutralised lap, and its later stops are re-planned from there. k is fitted separately for
-  SC and VSC, to match the training share of stops that fall under each when one is
-  available (229 of 1,117 stops in the dry training races had the in-lap under SC, VSC or red).
-- A car whose plan would exceed the 90th-percentile stint can't stay out under a later SC
-  either: no stretched stints beyond the training range.
-- **Check (LORO, training races, Qatar 2023 excluded):** MAE of predicted vs actual
-  green-flag stop laps against a baseline of the track's median stop lap, and the share of
-  real stops under SC that the rule also makes. Pass: beats the baseline by more than 2 SE,
-  better in at least 60% of races. This is a forecast-mode check only; hindsight mode keeps
-  the actual stops.
+### Retirements
+- **Draw:** a pooled hazard per car-lap from lap 2 on (other races). Statuses other than
+  Finished, Lapped, Disqualified, Did not start and Withdrew count as retirements. No cause
+  split, no link to the SC timeline. A retired car leaves the race.
+- **Check:** per race-cut simulated vs actual retirements after the cut. Totals and
+  randomised-PIT 80% coverage, within ±10 points.
 
-## 4. Calibration rules (fixed before the first stage B run)
+Each component that fails its check is flagged next to every result that uses it. Except
+for passing, no component is swapped out because of its check.
 
-Two modes, always reported separately, never pooled:
-- **Hindsight:** actual stops and the actual SC/VSC/red timeline. Randomness from lap noise,
-  driver pace, race slope, pit loss, passing and retirements.
-- **Forecast:** SC/VSC simulated and the stop rule. Qatar 2023 excluded (18-lap limit).
+## 2. Scoring and calibration rules (fixed before the first stage B run)
 
-Scored set: classified finishers running at the cut. Their position distribution is taken
-over the runs in which they finish, since the actual car finished.
+### Scored cars
+- **Positions:** every car running at the cut, in both the simulation and the real result.
+  - Real order: classified finishers in Jolpica order, then retirements in Jolpica order
+    (by laps completed).
+  - Simulation: finishers by finish time, then retirements, later retirement first.
+  - Not conditioned on the car finishing.
+  - Disqualified cars are left out (their classified place is administrative).
+  - With a red flag after the cut, the order is at the start of the red-flag lap. Cars
+    already out go at the back, later retirement first.
+- **Finish gaps:** lead-lap finishers only, gap to the first of them. In the simulation, gaps
+  come from the runs in which the car finishes, measured to the first of the actual
+  lead-lap finishers still running in that run. **Limitation:** this conditions on
+  finishing, and cars that finished laps down aren't scored on gap.
 
-Pass/fail, per mode, on 31 races (30 in forecast mode) and both cuts:
-1. **Coverage:** central 50%, 80% and 95% intervals of each car's finishing position and
-   finish gap (lead-lap finishers), pooled over cars and races, within ±8, ±6 and ±4 points
-   of nominal. The gap at 75% distance (all running cars) is reported the same way as a
-   diagnostic.
-2. **Sharpness that counts:** CRPS for finish gaps and the ranked probability score for
-   positions beat a baseline distribution (the deterministic A2-fix prediction plus errors
-   drawn from its own LORO error distribution on the other races) by more than 2 SE paired by
-   race, better in at least 60% of races.
-3. **Randomised PIT** for positions, and PIT for gaps, shown as histograms. A uniformity
-   statistic is reported with a race-block bootstrap interval; no chi-square over cars, since
-   cars in a race aren't independent. Diagnostic only.
-4. Component checks in section 1 are reported first. A component that fails its check is
-   flagged next to every result that uses it.
+### Rule 1: coverage
+- **Positions:**
+  - Randomised PIT: F(y − 1) + U × (F(y) − F(y − 1)), with F the car's simulated position
+    distribution.
+  - Coverage at 50/80/95% is the share of PIT values in the central 50/80/95%, within ±8,
+    ±6 and ±4 points.
+  - Raw interval coverage is shown as information only: integer positions push it up
+    (about 69% for a perfect 50% interval).
+- **Finish gaps:** the share of actual gaps inside the simulated central 50/80/95%
+  intervals, same margins.
+- Pooled over cars, races and both cuts.
 
-**If calibration fails:**
-- One logged fix attempt on training races, chosen and written down before it is scored.
-  The default fix: one multiplier on the driver-pace spread τ, fitted LORO to put 80% coverage
-  of the finish gap on target, then scored once on all the rules. A single factor, not
-  per-race tuning.
-- If it still fails, the simplest version that is closest to nominal is kept, and every
-  interval the simulator shows carries its measured coverage (e.g. "80% interval, 71%
-  coverage on training races"). Stage C goes ahead only with that label.
-- If intervals are too wide (coverage above nominal plus the margin), the same multiplier
-  below 1 is the fix.
+### Rule 2: scores
+CRPS for finish gaps, RPS for positions (over positions 1..K, divided by K − 1). Both are
+averaged per race-cut, then per race over the two cuts.
+- **(a) Beats the deterministic A2 prediction** (a point at its position and gap): mean
+  difference below −2 SE, paired by race, and better in at least 60% of races (19/31).
+- **(b) No worse than A2 plus its own past errors:**
+  - Baseline: the A2 prediction plus an error drawn from A2's LORO errors on the other
+    races at the same cut (positions clipped to 1..K).
+  - Condition: the upper end of the 95% t-interval (30 df) for the mean difference
+    (simulator − baseline), paired by race, is below +5% of the baseline's mean score.
+  - Being better is reported but not required.
+- **Why (b) replaces the proposed rule:** the first proposal required beating A2 plus past
+  errors by more than 2 SE. That baseline is calibrated by construction on the same races,
+  so the simulator can't be expected to beat it clearly. Its value is producing calibrated
+  ranges from components that work for any strategy, which the error baseline can't do.
+  So it must be no worse than that baseline, within 5%, and clearly better than a point
+  prediction.
 
-## 5. If there's no traffic model (or it fails in stage B)
+**PASS** = Rule 1 for positions and gaps at all three levels, and Rule 2 (a) and (b) for both
+scores.
 
-The A2 fix has a traffic model, but a weak one: its passing under-predicts, and on finish
-gap the traffic simulation adds almost nothing over the costed offsets. If stochastic
-passing fails its check in stage B, or traffic is dropped, the ranges have to widen in the
-direction traffic actually acts, not symmetrically:
+### Reported with the scored run
+- PIT histograms;
+- the component checks;
+- simulated vs actual pass and retirement counts;
+- the worst races;
+- which component adds the most spread: the mean predictive SD of position and finish gap
+  with each component on alone, and with all on.
 
-- **Measure the missing variance** from the no-traffic replay's LORO errors on training races:
-  the finish-gap error of each car against the time it would spend within 1s of a slower car
-  in the deterministic replay (a proxy for how much traffic it faces), fitted as a one-sided
-  delay distribution (mostly positive: stuck cars lose time).
-- **Draw a per-car traffic delay** each run from that conditional distribution, on top of the
-  other components. Cars that the replay puts in long trains get wide, right-skewed finish
-  ranges; cars in clean air are barely affected.
-- **Position ranges** then widen through the delays. Coverage rule 1 applies unchanged.
-- Undercut and track-position answers are labelled "no traffic model: track position effects
-  are approximate", as decided for stage A.
+### If it fails
+- The fix is not run until it's approved.
+- The one allowed fix attempt: a single multiplier on τ, fitted without the held-out race
+  (for each race, the multiplier that puts the other races' 80% finish-gap coverage on
+  target), then scored once on all the rules.
+- If it still fails, the version closest to nominal coverage is kept, and every interval is
+  shown with its measured coverage (e.g. "80% interval, 71% coverage on training races").
 
-## 6. Out of scope for stage B
+## 3. Later step, not in this stage: forecast mode
 
-Reactive opponents, team orders, tyre set availability, mechanical vs incident retirements,
-weather, red-flag restarts, pre-race forecasts. Stage C (alternative strategies) starts only
-after stage B's rules pass or the fallback label applies.
+Needs its own plan and approval. Notes for when it's planned:
+- When fitting k (the pit-early window under a simulated SC/VSC), red-flag stops are left
+  out: the free tyre change under a red isn't a decision to pit under a safety car.
+- Races with a red flag:
+  - The replay ends at the lap before the red, as in hindsight mode.
+  - The red-flag hazard is not simulated, so forecast mode understates disruption in races
+    where a red is likely, and says so.
+  - Forecast-mode scores are reported with and without red-flag races.
+- Qatar 2023 is excluded (18-lap stint limit).
+
+## 4. Out of scope for stage B
+
+- Forecast mode (section 3) and stage C (alternative strategies).
+- Reactive opponents, team orders, tyre set availability, cause-specific retirements,
+  weather.
+- The 75%-distance gap as a calibration target.
+- A separate traffic-delay model (dropped: if random passing fails, the deterministic
+  cumulative rule stays, flagged).
