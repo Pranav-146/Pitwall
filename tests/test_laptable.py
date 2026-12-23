@@ -49,3 +49,18 @@ def test_cached_training_table_has_c_numbers_on_every_dry_lap():
     missing = table[table["CNumber"].isna()]
     assert set(missing["Compound"]) <= {"INTERMEDIATE", "WET"}
     assert table["RaceId"].nunique() == 35
+
+
+def test_start_weather_is_the_last_reading_before_the_start():
+    from pitwall.laptable import start_weather
+
+    t = pd.Timestamp("2024-05-26T13:00:00+00:00")
+    weather = pd.DataFrame(
+        {
+            "date": [t - pd.Timedelta(minutes=2), t - pd.Timedelta(minutes=1), t + pd.Timedelta(minutes=1)],
+            "track_temperature": [40.0, 41.0, 50.0],
+            "air_temperature": [20.0, 21.0, 25.0],
+        }
+    )
+    assert start_weather(weather, t).tolist() == [41.0, 21.0]
+    assert start_weather(weather, t - pd.Timedelta(hours=1)).tolist() == [40.0, 20.0]

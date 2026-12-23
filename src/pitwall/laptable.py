@@ -15,6 +15,7 @@ import pandas as pd
 
 from pitwall.cleaning import FLAG_COLUMNS, SLOW_THRESHOLD_SECONDS
 from pitwall.data import REPO_ROOT
+from pitwall.openf1 import load_weather, race_calendar
 from pitwall.quality import load_model_laps
 from pitwall.splits import load_splits
 
@@ -58,16 +59,27 @@ def _allocation() -> pd.DataFrame:
     ).rename(columns={"year": "Year", "round": "Round"})
 
 
+def start_weather(weather: pd.DataFrame, start: pd.Timestamp) -> pd.Series:
+    """The last weather reading at or before the race start (the first one if none is)."""
+    ordered = weather.sort_values("date")
+    before = ordered[ordered["date"] <= start]
+    row = before.iloc[-1] if len(before) else ordered.iloc[0]
+    return pd.Series({"StartTrackTemp": row["track_temperature"], "StartAirTemp": row["air_temperature"]})
+
+
 def build_lap_table(races: list[dict]) -> pd.DataFrame:
     frames = []
     for race in races:
         laps = load_model_laps(race["year"], race["round"])
+        key = race_calendar(race["year"]).set_index("Round").loc[race["round"], "SessionKey"]
+        weather = start_weather(load_weather(int(key)), laps["LapStart"].min())
         frames.append(
             laps.assign(
                 Year=race["year"],
                 Round=race["round"],
                 Track=race["race"],
                 RaceId=race["year"] * 100 + race["round"],
+                **weather.to_dict(),
             )
         )
     table = pd.concat(frames, ignore_index=True)
