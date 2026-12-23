@@ -5,26 +5,35 @@ Data-driven F1 race strategy simulator. It aims to answer "was pitting on lap 22
 against real races.
 
 Work in progress. Phase 0 (data loading, audit, cleaning, train/test split) is done. Phase 1
-(tyre degradation model) is in progress: baselines and a fixed-effects linear model are
-cross-validated, gradient boosting is next, and the test set has not been run. See
-[RESULTS.md](RESULTS.md) for every metric and [notes/](notes/) for data quirks and decisions.
+(tyre degradation model) is done and scored once on the held-out test set. Phase 2 (Monte
+Carlo race simulator) is next. See [RESULTS.md](RESULTS.md) for every metric and
+[notes/](notes/) for data quirks and decisions.
 
-## Phase 1 so far (cross-validation on the 35 training races)
+## Phase 1: tyre degradation model
 
-Leave-one-race-out, MAE in seconds, compared race by race. Three metrics: degradation within a
-stint, the pace change across a pit stop, and absolute lap time after a cut lap.
+Final model: a fixed-effects linear model with one wear curve for every compound, race slopes
+partially pooled, and the wear slope updated in-race from laps before the cut. Picked by
+leave-one-race-out CV on the 35 training races, then scored once on the 8 test races (2024
+Italy to Abu Dhabi). Three metrics: degradation within a stint, the pace change across a pit
+stop, and absolute lap time after a cut lap (MAE in seconds, mean over races).
+
+| Test (8 races) | Final model | Simple baseline | Races better |
+|---|---|---|---|
+| Stop step | 0.566 | 0.900 (no change) | 7/8 |
+| Degradation, pre-race | 0.663 | 0.747 (no change) | 5/8 |
+| Absolute lap time, from half distance | 0.508 | 0.665 (recent laps + fixed fuel) | 8/8 |
 
 - Separating tyre age from fuel is what works. Fixed effects for each lap of each race absorb
   fuel and track evolution, so wear comes from cars on different tyre ages on the same lap.
-  This cuts stop-step error from 1.12s (no change) and 0.97s (one average slope) to 0.68s.
-- Compound terms add nothing. Treating every lap as one compound scores within 0.01s on every
-  metric, and pooled race-specific gaps (C-number or soft/medium/hard) don't help either. The
-  training races don't identify compound gaps, so the simulator will take them from a
-  documented prior with a stated range.
-- Within a stint the race's own laps matter most. Updating the wear slope from laps before the
-  cut cuts degradation error by about 0.15-0.2s; pre-race, the linear model barely beats a flat
-  prediction (median gain under 0.01s).
-- The test score will measure a new race at a known track: all 8 test tracks appear in 2023.
+- Compound terms add nothing. The training races don't identify compound gaps, so the
+  simulator takes them from a documented prior with a stated range.
+- Gradient boosting (LightGBM on out-of-fold residuals) didn't beat the linear model by the
+  rule fixed before running it.
+- Where it falls short: late in a race, a fixed fuel slope predicts within-stint degradation
+  better than the fitted model on 6 of 8 test races, and pre-race gains over a fixed fuel slope
+  were much smaller on test than in CV.
+- These are new races at known tracks (all 8 test tracks appear in 2023), and absolute error
+  is conditional on the actual stops and compounds.
 
 ## Data
 

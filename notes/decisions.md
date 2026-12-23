@@ -225,3 +225,7 @@ answer. No practice-session data.
 - Expected result written and committed before the test data is loaded. The test runs once
   (`scripts/phase1_test.py --test`, which refuses to run twice). Rerun only for a crash or a
   clear bug, logged. No tuning on the result.
+- **Test run done (2026-12-23), once, no rerun.** Results in RESULTS.md and
+  `notes/phase1_test.md`. The late in-race degradation shortfall against fuel-only and
+  average slope is logged, not tuned. Test races are spent: no further Phase 1 model choice may
+  use them.

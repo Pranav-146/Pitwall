@@ -549,3 +549,47 @@ compound, small gains on pre-race and stops and slightly worse absolute.
 
 **Frozen-prior sensitivity skipped:** driver prior weight is 0, so freezing priors before Italy
 2024 changes nothing.
+
+## 2026-12-23: Phase 1 test result (one run)
+
+Setup: final model (linear, no compound, race ridge 3,000, track weight 1.0, in-race shrink
+10,000, within-stint update, driver prior weight 0) fitted on the 35 training races only and
+scored once on the 8 test races (`scripts/phase1_test.py --test`). It ran first time, with no
+crash and no rerun. **These are new races at known tracks**: every test track has a 2023 race in
+training. **Absolute error is conditional on the actual stops and compounds after the cut.**
+Full per-race and per-compound tables in `notes/phase1_test.md`. MAE in seconds, mean over
+the 8 races; differences paired by race, with SE, median, races better and a 95% bootstrap
+interval over races (10,000 resamples). Negative = final better.
+
+| Metric | Count | Final (95%) | vs flat / naive+fuel | vs fuel-only | vs avg slope | vs linear, no compound |
+|---|---|---|---|---|---|---|
+| Degradation, pre-race | 6,091 laps | 0.663 (0.560-0.755) | -0.085 ± 0.060, med -0.024, 5/8 (-0.202 to +0.015) | -0.019 ± 0.065, 4/8 | +0.010 ± 0.042, 3/8 | -0.022 ± 0.018, med -0.009, 6/8 (-0.059 to +0.007) |
+| Degradation, in-race 25% | 5,047 laps | 0.621 (0.539-0.701) | -0.082 ± 0.055, med -0.009, 6/8 (-0.197 to +0.003) | -0.061 ± 0.059, 5/8 | -0.021 ± 0.035, 5/8 | -0.021 ± 0.018, 6/8 |
+| Degradation, in-race 50% | 3,357 laps | 0.617 (0.548-0.687) | -0.043 ± 0.030, med -0.031, 5/8 (-0.102 to +0.006) | **+0.061 ± 0.029, 2/8 (+0.015 to +0.118)** | **+0.052 ± 0.029, 2/8 (+0.003 to +0.108)** | -0.008 ± 0.004, 6/8 |
+| Stop step | 162 stops | 0.566 (0.471-0.665) | -0.333 ± 0.127, med -0.295, 7/8 (-0.556 to -0.094) | same as flat | -0.158 ± 0.105, 6/8 | -0.023 ± 0.030, med -0.002, 5/8 |
+| Absolute 25% | 5,578 laps | 0.606 (0.525-0.688) | -0.061 ± 0.027, med -0.069, 6/8 (-0.109 to -0.011) | | | -0.010 ± 0.014, 3/8 |
+| Absolute 50% | 3,658 laps | 0.508 (0.452-0.561) | -0.157 ± 0.039, med -0.150, 8/8 (-0.230 to -0.090) | | | -0.001 ± 0.002, 4/8 |
+
+Against naive (no fuel), absolute: -0.656 (25%) and -0.561 (50%), 8/8 each.
+
+Per compound (pooled over laps or stops): pre-race degradation hard 0.646 (3,889 laps),
+medium 0.655 (2,090), soft 0.921 (112, indicative only, worse than flat's 0.869). Absolute:
+hard 0.551 (6,927), medium 0.566 (2,038), soft 0.908 (271, indicative only). Stop steps: 97
+medium-to-hard, 30 hard-to-hard, 26 hard-to-medium; 7 stops involve softs (indicative only).
+
+**Against the expected result** (CV on the 22 known-track training races):
+- Raw MAE is lower on test for every model, the baselines too (flat pre-race 0.747 vs 0.925
+  in CV). The test races are easier, so compare the gains, not the levels.
+- Pre-race degradation vs flat: -0.085, as expected (-0.085). But the gains over fuel-only
+  (-0.019 vs -0.143) and average slope (+0.010 vs -0.121) mostly vanish. **Worse than CV.**
+- In-race degradation at 50%: **worse than CV and worse than the simple baselines.** Fuel-only
+  and average slope beat the final model by 0.05-0.06s, in 6 of 8 races, with intervals
+  excluding zero (CV had the final model 0.06-0.09s better). Late in these races a fixed fuel
+  slope predicts better than the fitted fuel trend plus wear.
+- Stop step vs flat: -0.333 vs -0.536 expected. A smaller gain, still clear (7/8). Qatar
+  (4 stops) is the one race where flat wins.
+- Absolute vs naive + fuel: better than expected (-0.061 / -0.157 vs -0.001 / -0.082).
+- Against linear, no compound: in line with CV on pre-race (-0.022 vs -0.030) and stops (-0.023
+  vs -0.027), and level on absolute (expected slightly worse).
+
+No tuning follows from this. Logged as found.
