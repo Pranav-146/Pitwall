@@ -110,3 +110,71 @@ def test_absolute_offsets_shrink_toward_the_prior():
     gap = lambda p: p[race["Driver"] == "D01"].mean() - p[race["Driver"] == "D00"].mean()
     assert gap(loose) == pytest.approx(0.1, abs=1e-6)
     assert gap(tight) == pytest.approx(1.0, abs=1e-3)
+
+
+def test_no_compound_model_has_one_curve_and_no_offsets():
+    model = Linear(quadratic=False, compounds="none").fit(training_races())
+    assert model.keys == [3]
+    assert model.offset == {3: 0.0}
+    # One slope for every compound, so its wear is the same for any C-number.
+    race = synthetic_race(9, track="Elsewhere")
+    lap = race["TyreLife"] == 10
+    assert model.wear(race)[lap].round(9).nunique() == 1
+
+
+def test_c5_is_pooled_with_c4():
+    races = pd.concat(
+        [synthetic_race(r, track=f"T{r}", cnumbers=(3, 4, 5), offsets={3: 0.0, 4: -0.3, 5: -0.6},
+                        slopes={3: 0.05, 4: 0.07, 5: 0.09}, seed=r) for r in (1, 2)],
+        ignore_index=True,
+    )
+    pooled = Linear(quadratic=False).fit(races)
+    assert pooled.keys == [3, 4]
+    raw = Linear(quadratic=False, pool_c5=False).fit(races)
+    assert raw.keys == [3, 4, 5]
+    assert raw.offset[5] == pytest.approx(-0.6, abs=1e-6)
+
+
+def test_sms_mode_uses_the_race_labels():
+    model = Linear(quadratic=False, compounds="sms").fit(training_races())
+    assert model.keys == [1, 2, 3] and model.reference == 2
+    # Synthetic C2/C3/C4 are hard/medium/soft, so the gaps match the C-number ones.
+    assert model.offset[1] == pytest.approx(0.6, abs=1e-6)
+    assert model.offset[3] == pytest.approx(-0.5, abs=1e-6)
+
+
+def test_race_ridge_pulls_race_slopes_toward_the_mean():
+    loose = Linear(quadratic=False).fit(training_races(noise=0.1))
+    tight = Linear(quadratic=False, race_ridge=1e9).fit(training_races(noise=0.1))
+    assert loose.race_slope.abs().max() > 0.005
+    assert tight.race_slope.abs().max() < 1e-4
+
+
+def gap_races():
+    base = {2: 0.6, 3: 0.0, 4: -0.5}
+    shifted = {2: 1.0, 3: 0.0, 4: -0.9}  # same track family, bigger gaps
+    return pd.concat(
+        [
+            synthetic_race(1, track="A", offsets=base, seed=1),
+            synthetic_race(2, track="B", offsets=base, seed=2),
+            synthetic_race(3, track="C", offsets=shifted, seed=3),
+        ],
+        ignore_index=True,
+    )
+
+
+def test_race_gaps_recover_race_specific_compound_offsets():
+    model = Linear(quadratic=False, gap_ridge=1e-6).fit(gap_races())
+    for k, true in {2: 1.0, 4: -0.9}.items():
+        assert model.offset[k] + model.race_gap[(3, k)] == pytest.approx(true, abs=1e-4)
+    pooled = Linear(quadratic=False, gap_ridge=1e9).fit(gap_races())
+    assert pooled.race_gap.abs().max() < 1e-4
+
+
+def test_new_race_at_a_known_track_gets_that_tracks_gaps():
+    model = Linear(quadratic=False, gap_ridge=1e-6, track_weight=1.0).fit(gap_races())
+    at_c = synthetic_race(9, track="C")
+    elsewhere = synthetic_race(9, track="Z")
+    fresh = (at_c["TyreLife"] == 1) & (at_c["CNumber"] == 2)
+    diff = (model.wear(at_c) - model.wear(elsewhere))[fresh].round(4).unique().tolist()
+    assert diff == [round(model.race_gap[(3, 2)], 4)]

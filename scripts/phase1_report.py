@@ -89,8 +89,9 @@ def fmt(df: pd.DataFrame) -> str:
 def wear_curves(model: Linear, table: pd.DataFrame) -> pd.DataFrame:
     rows = table[table["input_ok"] & table["rain_ok"] & table["CNumber"].notna()]
     out = {}
-    for k in model.cnumbers:
-        ages = rows.loc[rows["CNumber"] == k, "TyreLife"]
+    keys = model._key(rows)
+    for k in model.keys:
+        ages = rows.loc[keys == k, "TyreLife"]
         p95 = ages.quantile(0.95)
         curve = {}
         for a in (1, 5, 10, 15, 20, 25, 30, 40):
@@ -98,7 +99,7 @@ def wear_curves(model: Linear, table: pd.DataFrame) -> pd.DataFrame:
             curve[f"age {a}"] = f"{v:+.2f}" + ("*" if a > p95 else "")
         curve["laps"] = len(ages)
         curve["age p95"] = int(p95)
-        out[f"C{k}"] = curve
+        out[f"C{k}" + ("+C5" if k == 4 and model.pool_c5 else "")] = curve
     return pd.DataFrame(out).T
 
 
