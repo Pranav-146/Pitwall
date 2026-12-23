@@ -635,3 +635,15 @@ Full text in `notes/phase2_stage_c.md`; fixed now and not changed after the firs
     may understate the benefit of stopping early.
 - The sanity report adds the share of verdict a with X later or earlier than the actual lap,
   for all 586 and for the 45.
+
+## 2026-12-23: Stage C sanity check and examples: results
+
+- **Sanity check, all 586 stops:** verdict a 6.1% (stop rule not triggered), b 70.6%,
+  c 23.2%. Clear-air stops (45): a 6.7%, b 48.9%, c 44.4%.
+- **Examples** (clear-air stops, no fallback needed): Leclerc Mexico 2023 (a), Gasly Japan
+  2024 (b), Verstappen Bahrain 2024 (c).
+- **Flaw found after the run, not fixed:** comparisons end at the replay's last lap, so in
+  Mexico 2023 (red flag on lap 33) all 14 eligible stops are compared only to lap 32. Verdict
+  a there is 43% against 5.2% elsewhere, and the class-a example (Leclerc) is that artifact.
+  Waiting for Pranav's decision on whether to exclude stops whose comparison is cut short by
+  a red flag (that would change a committed rule).

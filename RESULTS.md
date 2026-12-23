@@ -1148,3 +1148,57 @@ compound settings m = 1.2 and gap 0.10 s/lap) on the corrected training table. 3
   - stop-lap answers only for clear-air stops (45 of 586), flagged;
   - worked examples from those stops only.
   - Stage C stopped before the sanity check, as instructed. Nothing changed or rerun.
+
+## Phase 2 stage C sanity check and worked examples (2026-12-23)
+
+**Setup:**
+- All 586 eligible stops in 30 dry training races (no Qatar 2023), cuts at 25-50%.
+- Options at ±8 laps (12.0 per stop on average), 1,000 shared runs per comparison.
+- Base compounds plus the six required settings, and fuel-only.
+- Folds without the race. Rules committed before the run (89ddfee, 57264c5, 57ed06d).
+- Full report: `notes/phase2_stage_c_result.md`.
+
+**Stop rule: not triggered.** 6.1% of the 586 stops get "lap X would have been better"
+(limit 25%). Half of those are SC-only.
+
+| | Stops | a | b | c | Best shift mean / median (laps) |
+|---|---|---|---|---|---|
+| All | 586 | 6.1% | 70.6% | 23.2% | +0.50 / 0 |
+| Clear air (answers allowed) | 45 | 6.7% | 48.9% | 44.4% | −1.31 / −2 |
+| Not clear air | 541 | 6.1% | 72.5% | 21.4% | +0.65 / 0 |
+| More than 8 simulated laps before the stop | 131 | 6.9% | 52.7% | 40.5% | −1.75 / −2 |
+| The rest | 455 | 5.9% | 75.8% | 18.2% | +1.15 / +1 |
+
+- **Best base-case gain:** median 0.38s, mean 1.14s.
+- **A clearly better lap in one setting:** 13.1% in the base case alone, 10.4-19.3% across
+  the required settings, 4.9% under fuel-only.
+- **For comparison, Pranav's tyre-only check:** median gain 0.4s, mean shift +1.3 laps, 12%.
+- **Verdict a:**
+  - X is later than the actual lap in 21 of the 586 stops (3.6%) and earlier in 15 (2.6%).
+  - In the 45 clear-air stops: later 1, earlier 2.
+  - Verdict changes with P(faster finish time) alone: 14 of 586, and 0 of 45.
+- **Lapped traffic:** 30 of the 45 clear-air stops have it nearby, not checked.
+- **Red-flag truncation (found after the run, not fixed):**
+  - In Mexico 2023 (red flag on lap 33) all 14 eligible stops are compared only to lap 32,
+    the replay's last lap. Laps 33-71 never count, so an earlier stop banks fresh-tyre laps
+    and gains.
+  - Those 14 stops get 43% verdict a, against 5.2% in every other race. They give 6 of the 36
+    verdict-a stops, and 1 of the 3 clear-air ones.
+  - The option rule (out-lap before the replay's last lap) should have excluded comparisons
+    cut short like this.
+  - The stop rule result doesn't change: 5.2% without Mexico.
+
+**Worked examples** (from the 45 clear-air stops; rule fixed before the sanity run; each
+class had at least one stop, so no fallback was needed):
+- **a: Leclerc, Mexico 2023, stop on lap 31.** "Lap 23 would have been better" (+9.9s, P 0.98,
+  in every setting).
+  - **This is an artifact of the red-flag truncation above:** the comparison ends at lap 32.
+    Not a usable answer.
+- **b: Gasly, Japan 2024, stop on lap 32.** "Lap 32 was among the best". The best option is
+  lap 33 at +0.13s (P 0.59). Lapped traffic nearby, not checked.
+- **c: Verstappen, Bahrain 2024, stop on lap 37.** "No clear best": laps 38-41 gain 0.5-0.9s
+  with P about 0.8.
+  - A lap is clearly better only under m 1.5, gap 0.0 and wear ×1.25, so the answer depends
+    on the compound and wear assumptions.
+  - Lapped traffic nearby, not checked.
+- P(faster finish time) alone gives the same verdict in all three.
