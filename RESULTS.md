@@ -715,3 +715,53 @@ refitted per fold).
 within 2s of the car ahead is predicted 15.2s too slow at the finish relative to one with none
 (stage A, slope within race-cut; positive in 27 of 31 races; within-race correlation 0.24).
 With the fixed tyre model: 15.7s, 27/31, 0.30.
+
+## 2026-12-23: Phase 2 stage A2, replay with traffic (hindsight mode): FAIL
+
+Setup: rules fixed in `notes/decisions.md` before running (commit 282ab2e). A2 = fixed stage A
++ clean-air driver offsets + traffic (pass model, holding, dirty air) + time-based VSC.
+31 dry training races, cuts at 25% and 50%, everything fitted without the replayed race.
+Pace-only uses the same time-based VSC. Script `scripts/phase2_stage_a2.py`, full tables in
+`notes/phase2_stage_a2.md`.
+
+**Component checks (leave one race out).**
+- Pass model: 6,677 green following laps within 1.0s, 904 passes. Brier 0.1015 vs base rate
+  0.1276, -0.026 ± 0.007, better in 28 of 31 races. It passes on its own. Passing needs about
+  1.5s a lap of pace advantage for P = 0.5 (1.16-1.66 by track).
+- Dirty-air loss: fitted at 0.000s a lap (folds -0.014 to +0.017); no better than no loss on
+  2,862 held-out laps (+0.001 ± 0.0005). Holding behind slower cars is all there is.
+- Held gap behind a slower car: 0.67s.
+
+| A2 vs | Position MAE: A2 / baseline, diff (SE), better | Finish gap MAE (s): A2 / baseline, diff (SE), better |
+|---|---|---|
+| Pace-only | 1.61 / 1.67, -0.062 (0.067), 18/31 **fail** | 16.20 / 14.74, +1.46 (1.02), 12/31 **fail** |
+| Carry-forward | 1.61 / 1.92, -0.305 (0.109), 20/31 pass | 16.20 / 23.14, -6.94 (2.45), 21/31 pass |
+| Stage A fixed | 1.61 / 1.48, +0.131 (0.089), 12/31 | 16.20 / 13.86, +2.34 (0.78), 9/31 |
+
+**A2 is worse than stage A fixed** on both metrics. Diagnostics (one change at a time, finish
+gap MAE in seconds, negative = the change helps):
+
+| Change | Position diff (SE), better | Finish gap diff (SE), better |
+|---|---|---|
+| Clean-air offsets, pace-only | +0.169 (0.046), 6/31 | +0.80 (0.46), 10/31 |
+| Traffic on pace-only with clean-air offsets | -0.187 (0.061), 16/31 | -0.26 (0.30), 16/31 |
+| Tyre model vs pace-only, both clean-air offsets | -0.245 (0.060), 26/31 | -1.70 (0.48), 22/31 |
+| Traffic on the tyre model, clean-air offsets | +0.014 (0.095), 14/31 | **+2.36 (0.72), 9/31** |
+| Time-based VSC (A2) | +0.001 (0.007) | -0.01 (0.16) |
+| Time-based VSC (pace-only) | +0.014 (0.015) | -0.09 (0.25) |
+
+- The tyre model is the one consistent gain (26/31 and 22/31 races).
+- The clean-air offsets make things worse. 589 of 1,198 driver-cuts have fewer than 5
+  clean-air laps and use the fallback, which corrects nothing because the dirty-air loss is
+  0. Those cars keep traffic in their offsets, and the traffic model then holds them again:
+  the traffic-share slope of the finish error rises from 15.7s (fixed stage A) to 19.4s.
+- The deterministic pass rule (pass only if P >= 0.5, i.e. about 1.5s a lap faster) holds
+  moderately faster cars indefinitely, where in reality 13.5% of following laps end in a pass.
+- The VSC correction changes almost nothing (few VSC laps after the cuts).
+
+Worst A2 races: Bahrain 2023 (50s; Gasly +72s, Tsunoda +64s, the traffic-bound midfield),
+Hungary 2024 (32s; Pérez +92s, Russell +73s), Austria 2024 (26s; Verstappen -37s, collision
+damage), São Paulo 2023 (25s, from 11s in stage A: Pérez, Tsunoda, Gasly, Stroll held), Singapore
+2023 (23s; Alonso -62s, incident and penalty), Austria 2023 (21s; Stroll +58s, Russell +49s).
+
+The one allowed A2 fix attempt has not been used; it is proposed for review first.

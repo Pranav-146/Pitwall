@@ -120,7 +120,7 @@ def paired(result: pd.DataFrame, metric: str, model: str, base: str) -> dict:
     if metric == "Spearman":
         d = -d
     se = d.std(ddof=1) / np.sqrt(len(d))
-    return {"Model": wide[model].mean(), "Baseline": wide[base].mean(), "Mean diff": d.mean(), "SE": se,
+    return {"Model MAE": wide[model].mean(), "Baseline MAE": wide[base].mean(), "Mean diff": d.mean(), "SE": se,
             "Median diff": d.median(), "Races better": f"{int((d < 0).sum())}/{len(d)}",
             "_pass": bool(d.mean() < -2 * se and (d < 0).sum() >= 0.6 * len(d))}
 

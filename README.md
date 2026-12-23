@@ -6,7 +6,7 @@ against real races.
 
 Work in progress. Phase 0 (data loading, audit, cleaning, train/test split) is done. Phase 1
 (tyre degradation model) is done and scored once on the held-out test set. Phase 2 (Monte
-Carlo race simulator) is next. See [RESULTS.md](RESULTS.md) for every metric and
+Carlo race simulator) is in progress. See [RESULTS.md](RESULTS.md) for every metric and
 [notes/](notes/) for data quirks and decisions.
 
 ## Phase 1: tyre degradation model
@@ -38,6 +38,22 @@ on pre-race degradation.
   drive most of it. Pre-race gains over simple slopes were much smaller on test than in CV.
 - These are new races at known tracks (all 8 test tracks appear in 2023), and absolute error
   is conditional on the actual stops and compounds.
+
+## Phase 2 so far: race replay (training races only)
+
+The simulator replays a race from 25% or 50% distance with the actual stops and safety cars
+(hindsight mode), and is checked against two baselines with the same information: the
+order and gaps at the cut carried forward, and each car's recent median lap ("pace-only").
+
+- It beats carry-forward clearly: finishing position error 1.48 vs 1.92 places, finish gap
+  error 13.9s vs 23.1s.
+- **It doesn't beat pace-only by our rule (more than 2 SE, in at least 60% of races) on finish
+  gap error**: 13.9s vs 14.8s, 1.8 SE, better in 17 of 31 races. It does on finishing
+  position (1.48 vs 1.66, better in 23 of 31). The tyre model is kept anyway, because
+  pace-only has no tyre wear and can't compare strategies.
+- A first traffic model (passing and holding) made the replay worse, not better. The likely
+  causes are a pass rule that holds faster cars indefinitely and traffic still counted in the
+  drivers' pace estimates.
 
 ## Data
 

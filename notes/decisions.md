@@ -324,3 +324,6 @@ run used the old component.
   offsets + traffic; the tyre model with clean-air offsets and no traffic; A2 with the old
   VSC component; pace-only with the old VSC component.
 - One logged fix attempt if A2 fails. No stage B.
+- **Stage A2 result (2026-12-23): FAIL**, and worse than fixed stage A on finish gap (+2.34 ±
+  0.78s, 9/31). Details in RESULTS.md. The one A2 fix attempt is proposed for review, not run.
+  The simulator stays on fixed stage A (no traffic) until then.
