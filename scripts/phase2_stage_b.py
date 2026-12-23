@@ -29,11 +29,14 @@ from pitwall.openf1 import load_results  # noqa: E402
 
 warnings.filterwarnings("ignore")
 DATA = REPO_ROOT / "data" / "processed"
-FOLDS = DATA / "phase2_stage_b_folds.pkl"
-CHECKS = DATA / "phase2_stage_b_checks.pkl"
-RUN = DATA / "phase2_stage_b_run.pkl"
-REPORT = REPO_ROOT / "notes" / "phase2_stage_b_result.md"
-FIGURE = REPO_ROOT / "notes" / "figures" / "phase2_stage_b_pit.png"
+# Outputs are on the corrected training table (lap-count correction, 2026-12-23). The runs on the
+# original table are kept, for reference only, as *_original files.
+FOLDS = DATA / f"phase2_stage_b_folds.pkl"
+CHECKS = DATA / f"phase2_stage_b_checks.pkl"
+RUN = DATA / f"phase2_stage_b_run.pkl"
+FIRST_RUN = DATA / "phase2_stage_b_run_original.pkl"  # the passing gate was decided on this run (original table)
+REPORT = REPO_ROOT / "notes" / f"phase2_stage_b_result.md"
+FIGURE = REPO_ROOT / "notes" / "figures" / f"phase2_stage_b_pit.png"
 RUNS = 1000
 NOISE_DRAWS = 1000
 PASS_TOL, COUNT_PIT_TOL = 0.15, 0.10
@@ -515,6 +518,8 @@ def report(chk, out, title="Phase 2 stage B: Monte Carlo, hindsight mode", check
              "running. With every random component off, the simulator reproduced the A2 fix replay on all 62 "
              "race-cuts (to 1e-9 s, asserted in the run).", ""]
     lines += check_lines if check_lines is not None else checks_report(chk)
+    pas = chk["passing"]
+    gate_from_first = out.get("gate_from_first", False)
     lines += ["## Passing gate (pass counts only, decided before scoring)", "",
               f"- (a) actual episodes: expected {gate['episodes_expected']:.0f} vs actual {gate['episodes_actual']} "
               f"({gate['a_err']:+.1%}; limit ±15%).",
@@ -522,10 +527,12 @@ def report(chk, out, title="Phase 2 stage B: Monte Carlo, hindsight mode", check
               f"{gate['actual_total']} actual after the cut ({gate['b_err']:+.1%}; limit ±15%); randomised-PIT 80% "
               f"coverage of per-race-cut counts {gate['cov80']:.3f} (limit 0.70-0.90).",
               "- Correction (2026-12-23): (a) is biased low, because an episode ends when a pass happens; even an exact "
-              f"pass model would score about {gate['episodes_expected'] / chk['passing']['SumP'].sum():.2f} of the unbiased "
-              f"Σp ({chk['passing']['SumP'].sum():.0f} vs {gate['episodes_actual']} actual, "
-              f"{chk['passing']['SumP'].sum() / gate['episodes_actual'] - 1:+.0%}). The gate still fails on (b)'s count "
-              "coverage, so the decision doesn't change.",
+              f"pass model would score about {pas['Expected'].sum() / pas['SumP'].sum():.2f} of the unbiased "
+              f"Σp ({pas['SumP'].sum():.0f} vs {pas['Actual'].sum()} actual, "
+              f"{pas['SumP'].sum() / pas['Actual'].sum() - 1:+.0%}; this table's own checks). The gate still fails on "
+              "(b)'s count coverage, so the decision doesn't change.",
+              *(["- The gate was decided once, on the first stage B run on the original table (numbers above); it "
+                 "isn't re-decided."] if gate_from_first else []),
               f"- **Gate: {'pass' if gate['ok'] else 'FAIL'}.** Scored run uses "
               f"{'random passing' if mode == 'random' else 'the deterministic cumulative rule (flagged)'}.", ""]
     if "gate_det" in out:
@@ -607,9 +614,9 @@ def report(chk, out, title="Phase 2 stage B: Monte Carlo, hindsight mode", check
 
 # --- Stage B fix: offset shrinkage and race-level pit loss ----------------------------------
 
-FIX_CHECKS = DATA / "phase2_stage_b_fix_checks.pkl"
-FIX_RUN = DATA / "phase2_stage_b_fix_run.pkl"
-FIX_REPORT = REPO_ROOT / "notes" / "phase2_stage_b_fix_result.md"
+FIX_CHECKS = DATA / f"phase2_stage_b_fix_checks.pkl"
+FIX_RUN = DATA / f"phase2_stage_b_fix_run.pkl"
+FIX_REPORT = REPO_ROOT / "notes" / f"phase2_stage_b_fix_result.md"
 SHIFT_DIAG = DATA / "phase2_stage_b_shift_diagnostic.parquet"
 NO_PASSING = tuple(c for c in mc.COMPONENTS if c != "passing")
 
@@ -753,7 +760,7 @@ def fix_main(table, report_only=False):
     chk = pickle.loads(CHECKS.read_bytes())
     fx = pickle.loads(FIX_CHECKS.read_bytes())
     folds, _, _ = load_folds(table)
-    first = pickle.loads(RUN.read_bytes())
+    first = pickle.loads(FIRST_RUN.read_bytes())
     if report_only:
         out = pickle.loads(FIX_RUN.read_bytes())
     else:
@@ -761,8 +768,9 @@ def fix_main(table, report_only=False):
                       make_spread=lambda race, frac: fix_spread(folds, chk, fx, race, frac))
         out = {"records": records, "gate": first["gate"], "mode": "deterministic"}
         FIX_RUN.write_bytes(pickle.dumps(out))
+    out = {**out, "gate_from_first": True}
     global FIGURE
-    FIGURE = REPO_ROOT / "notes" / "figures" / "phase2_stage_b_fix_pit.png"
+    FIGURE = REPO_ROOT / "notes" / "figures" / f"phase2_stage_b_fix_pit.png"
     text, ok, cars, gaps = report(chk, out, "Phase 2 stage B fix: offset shrinkage and race-level pit loss",
                                   check_lines=fix_check_lines(fx))
     FIX_REPORT.write_text(text, encoding="utf-8")

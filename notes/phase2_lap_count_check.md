@@ -50,7 +50,8 @@ Every race's lap table against Jolpica's laps per car. Read-only: nothing on dis
 | wet_check | 202421 | São Paulo | 69 | 69 | 33 | 30 | 0 | 0 |
 
 - Rows past a car's official lap count: 151; with a lap time: 30; usable for any fit: 0.
-- TotalLaps one above the official distance in 13 of 35 training races (dry ones listed below); none in the test or wet-check races.
+- TotalLaps one above the official distance in 14 of 35 training races, 13 of them dry (the dry ones are listed below; the 14th is Monaco 2023, a wet race); none in the test or wet-check races. (Corrected 2026-12-23: this line first said 13 of 35, counting only the dry races.)
+- This note describes the table before the Phase 0 correction of 2026-12-23. After it, no race differs.
 
 ## What correcting it would change for the A2 fix (training races with the wrong TotalLaps)
 

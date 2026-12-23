@@ -30,8 +30,10 @@ from pitwall.openf1 import load_results  # noqa: E402
 
 warnings.filterwarnings("ignore")
 DATA = REPO_ROOT / "data" / "processed"
+# Outputs are on the corrected training table (lap-count correction, 2026-12-23). The run on the
+# original table is kept, for reference only, as *_original files.
 OUT, CARS_OUT, CHECKS_OUT = (DATA / f"phase2_stage_a2_fix{s}.parquet" for s in ("", "_cars", "_checks"))
-REPORT = REPO_ROOT / "notes" / "phase2_stage_a2_fix.md"
+REPORT = REPO_ROOT / "notes" / f"phase2_stage_a2_fix.md"
 FIX = "A2 fix"
 # name: (pace, monotone, offsets, traffic, time-based VSC)
 VARIANTS = {
@@ -230,10 +232,8 @@ def main() -> None:
         result, cars = run(table)
         result.to_parquet(OUT)
         cars.to_parquet(CARS_OUT)
-    saved = pd.read_parquet(DATA / "phase2_stage_a_fix.parquet")
-    mine = result[result.Model == "stage A fixed"].set_index(["RaceId", "Cut"])[["PosMAE", "GapMAE"]].sort_index()
-    theirs = saved[saved.Model == "replay"].set_index(["RaceId", "Cut"])[["PosMAE", "GapMAE"]].sort_index()
-    assert np.allclose(mine, theirs), "stage A fixed does not reproduce the fix run"
+    # The stage A fix run (phase2_stage_a_fix.parquet) was on the original table, so "stage A fixed"
+    # here no longer reproduces it exactly; that check ran (and passed) before the correction.
     text = report(result, cars, chk, table)
     REPORT.write_text(text, encoding="utf-8")
     print(text)

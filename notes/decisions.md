@@ -471,7 +471,8 @@ rules, races, seeds and 1,000 runs. Passing stays deterministic. No other varian
   stage B version is kept. Either way, measured coverage is shown next to every interval,
   with the rule that failed.
 - No more stage B attempts in v1.
-- **Stage B fix result (2026-12-23): PASS.**
+- **Stage B fix result (2026-12-23): PASS** on the original table. On the corrected table it
+  fails one limit by one car and is kept under the rule above (see the lap-count entry below).
   - Coverage: positions 0.534/0.822/0.969, gaps 0.574/0.832/0.946.
   - (a) passes for both scores.
   - (b): positions pass; finish-gap CRPS 9.11 vs 9.59s, upper +0.16 against a +0.48 limit.
@@ -489,3 +490,25 @@ rules, races, seeds and 1,000 runs. Passing stays deterministic. No other varian
   `notes/phase2_lap_count_check.md`).
 - Left as is in Phase 2 by Pranav's instruction. To be fixed in Phase 0 cleaning before the
   2025 holdout, with the change logged.
+
+## 2026-12-23: Lap counts corrected in Phase 0 cleaning
+
+- `cleaning.align_to_classification`: drop rows past each car's official lap count; set
+  TotalLaps to the official distance. Where a car's timed rows stop one lap short and its
+  last time matches the source's final lap, restore the lost lap from Jolpica's lap times
+  (Monza 2023, 7 cars), marked `is_restored` and never usable. No estimated times.
+- Training table rebuilt; the old one is kept locally as `laps_train_pre_lapfix.parquet`
+  (not committed). The test table is not rebuilt until the final 2025 check (the audit found
+  no test race affected).
+- A2 fix and stage B fix rerun once, with the same rules and seeds. A2: both rules still
+  pass.
+- **Stage B fix: FAIL on the corrected table.** Gap coverage at 50% is 0.581 against a 0.58
+  limit (472 of 813 car-cuts, one car over); every other rule passes. SE of that share: 0.029
+  clustered by race, 0.005 from the simulation draws alone (the iid 0.017 understates it).
+- **Pranav's decision (2026-12-23):** it counts as a FAIL and stays the hindsight simulator
+  under the rule fixed before scoring (both component checks pass). Not a new exception,
+  not a new fix attempt, no rerun with other seeds. Measured coverage shown with every
+  range: gaps 58/83/94%, positions 54/83/97%.
+- The corrected table, folds, checks and runs are the defaults from now on. Outputs on the
+  original table are kept for reference only, as `*_original` files, and
+  `load_lap_table` refuses a cached table from before the correction.

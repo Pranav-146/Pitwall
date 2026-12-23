@@ -93,8 +93,9 @@ def main() -> None:
              pc.plain(aud.set_index(["Group", "RaceId"])), "",
              f"- Rows past a car's official lap count: {int(aud.ExtraRows.sum())}; with a lap time: "
              f"{int(aud.ExtraRowsTimed.sum())}; usable for any fit: {int(aud.ExtraRowsUsable.sum())}.",
-             f"- TotalLaps one above the official distance in {len(off)} of {int((aud.Group == 'train').sum())} training "
-             "races (dry ones listed below); none in the test or wet-check races.", "",
+             f"- TotalLaps above the official distance in {int(((aud.Group == 'train') & (aud.TotalLaps != aud.Official)).sum())} "
+             f"of {int((aud.Group == 'train').sum())} training races, {len(off)} of them dry (listed below); "
+             f"{int(((aud.Group != 'train') & (aud.TotalLaps != aud.Official)).sum())} in the test or wet-check races.", "",
              "## What correcting it would change for the A2 fix (training races with the wrong TotalLaps)", "",
              "Correction in memory: drop the trailing rows and set TotalLaps to the official distance. Fold models "
              "unchanged (their only use of TotalLaps is the fuel fraction).", "",

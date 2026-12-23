@@ -777,6 +777,9 @@ The one allowed A2 fix attempt has not been used; it is proposed for review firs
 
 ## 2026-12-23: Stage A2 fix attempt: PASS, becomes the simulator base
 
+> On the original table. Official numbers since the lap-count correction: position MAE 1.434,
+> gap MAE 12.52s, both rules still pass (section at the end).
+
 Setup: the one allowed A2 fix, fixed in `notes/decisions.md` before running (commit 8c9b0ac):
 cumulative pass rule + driver offsets from all usable pre-cut laps with fitted traffic costs
 taken off. Time-based VSC, fixed tyre model, everything fitted without the replayed race,
@@ -916,7 +919,11 @@ Hamilton's and Verstappen's fresh tyres, +77s/+69s), Hungary 2024 25s (Pérez +6
   there.
 - The τ multiplier was not run. Pranav replaced it with the fix below.
 
-## Phase 2 stage B fix: offset shrinkage and race-level pit loss (2026-12-23): PASS
+## Phase 2 stage B fix: offset shrinkage and race-level pit loss (2026-12-23): PASS on the original table
+
+> On the corrected table it fails the 50% gap limit by one car (0.581 vs 0.58) and is kept
+> under the rule fixed before scoring. Official coverage: gaps 58/83/94%, positions 54/83/97%
+> (section at the end).
 
 **Setup:**
 - Same 31 races, cuts, seeds, 1,000 runs and rules as stage B; deterministic passing; scored
@@ -1004,3 +1011,72 @@ set the official TotalLaps; fold models unchanged):
 - 6 of 26 cut laps move by one, and Monza is scored on 18 cars instead of 11.
 - A small effect, but it should be corrected in the data (Phase 0 cleaning) before the 2025
   holdout. Not changed in this step.
+
+## Lap-count correction in Phase 0 cleaning, and reruns (2026-12-23)
+
+**Correction** (`cleaning.align_to_classification`, called from `quality.load_model_laps`;
+tests in `tests/test_cleaning_classification.py`):
+- Rows past a car's official lap count (OpenF1's untimed trailing row) are dropped:
+  101 rows in the training table, none timed or usable.
+- TotalLaps is the official race distance (from the classification), not the highest lap
+  number. 14 training races change by −1: 202302, 202305, 202306, 202309, 202310, 202314,
+  202315, 202316, 202317, 202319, 202321, 202322, 202406, 202411.
+- Monza 2023: 7 cars (2, 10, 18, 24, 40, 77, 81) had lap 51's time on their lap-50 row and
+  no real lap 50. Restored from Jolpica's lap times: lap 50 gets its own time and a new lap
+  51 row is added. Both rows are marked `is_restored` and are never usable for fitting or
+  scoring laps; they only give these cars a finish time. Jolpica laps 50 + 51 reproduce the
+  official finish within 0.03s for 5 of the 7. PIA and SAR are about 5s off, consistent with
+  their 5s penalties (unverified).
+- Training table 39274 → 39180 rows. Usable laps are unchanged apart from 202314, where
+  input_ok changes on 5 rows and score_ok on 6.
+
+**The simulator's tyre model was refitted** on the corrected table (Phase 1 final spec, all
+35 training races):
+- fuel/evolution 3.735 → 3.709s per race;
+- wear slope 0.08203 → 0.08202, curvature unchanged to 1e-7;
+- race and track slopes move by at most 1.5e-4;
+- predicted curves on usable laps move by at most 0.026s (mean 0.013s), wear by at most
+  0.006s.
+
+**The Phase 1 test score stays as reported** (test set not rerun). It was computed before
+this correction, so it describes the tyre model fitted on the uncorrected table.
+
+**Reruns, same rules and seeds** (31 dry training races, LORO, cuts 25%/50%):
+
+| Check | Before | After | Rule |
+|---|---|---|---|
+| A2 fix position MAE | 1.423 | 1.434 | - |
+| A2 fix gap MAE | 12.45s | 12.52s | - |
+| A2 vs pace-only, positions / gaps | pass / pass | pass / pass | unchanged |
+| A2 vs carry-forward, positions / gaps | pass / pass | pass / pass | unchanged |
+| Stage B fix: pace d coverage | 0.558/0.825/0.944 | 0.565/0.826/0.944 | pass → pass |
+| Stage B fix: pit loss coverage | 0.529/0.817/0.965 | 0.531/0.816/0.964 | pass → pass |
+| Stage B fix: positions coverage | 0.534/0.822/0.969 | 0.543/0.833/0.972 | pass → pass |
+| Stage B fix: gap coverage | 0.574/0.832/0.946 | **0.581**/0.834/0.943 | **pass → FAIL** (50% band 0.42-0.58) |
+| RPS: sim / A2 / A2 + errors | 0.0687 / 0.0985 / 0.0748 | 0.0684 / 0.0981 / 0.0744 | pass → pass |
+| Gap CRPS: sim / A2 / A2 + errors | 9.11 / 12.45 / 9.59s | 9.11 / 12.52 / 9.70s | pass → pass |
+| Gap CRPS (b): 95% upper vs limit | +0.165 < 0.479 | +0.049 < 0.485 | pass → pass |
+| Car-cuts scored: positions / gaps | 1145 / 799 | 1158 / 813 | - |
+
+- **Stage B fix: FAIL on the corrected table**, by one car: 472 of 813 lead-lap car-cuts fall
+  inside the 50% gap interval, and the band allows 471. It passed on the original table.
+- **Uncertainty of that 0.581:**
+  - Treating cars as independent gives SE 0.017. That's too small, because cars in one race
+    share its safety cars, pace and traffic.
+  - Clustered by race (31 races): SE 0.029 (0.027 at 80%, 0.018 at 95%).
+  - The simulation draws alone (1,000 runs per race-cut resampled, 300 bootstrap reps):
+    SE 0.005 (0.003 at 80% and 95%).
+  - So the miss is well within what the race sample allows. The draws aren't the reason.
+- Most of the move is Monza 2023: its 14 newly scorable car-cuts land 10 inside. On the other
+  781 car-cuts, 50% coverage goes 0.572 → 0.576; 21 cars flip in or out.
+- **Kept as the hindsight simulator** under the rule fixed before scoring (decisions.md,
+  stage B fix): if the fix fails, it's kept if both component checks pass, and they do (pace
+  d 0.565/0.826/0.944, pit loss 0.531/0.816/0.964). Not a new exception or fix attempt; not
+  rerun with other seeds. Measured coverage is shown with every range: **finish gaps
+  58/83/94%, positions 54/83/97%** (nominal 50/80/95).
+- **The corrected numbers are now the official ones.** The runs on the original table are
+  kept for reference: `notes/phase2_stage_a2_fix_original.md`,
+  `notes/phase2_stage_b_fix_result_original.md`. Current reports:
+  `notes/phase2_stage_a2_fix.md`, `notes/phase2_stage_b_fix_result.md`.
+- The stage B first version (`notes/phase2_stage_b_result.md`) and its passing gate stay on
+  the original table and are not rerun; that version isn't used any more.
