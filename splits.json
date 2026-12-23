@@ -1,0 +1,248 @@
+{
+  "rules": [
+    "Split by race, never by lap.",
+    "Test: the last 8 usable races of 2024 that have dry laps.",
+    "Train: usable races before the first test race. Nothing on or after it trains the model that produces the reported test score.",
+    "wet_check: usable races with no dry laps. Kept out of both train and test, so a future wet model can't quietly train on them.",
+    "Quarantined races are in no modelling group.",
+    "The reported test score always comes from a model trained on this frozen train set. Races from 2025 on go only into the final model the simulator uses, or into a new, later test set, never into training for this score."
+  ],
+  "train": [
+    {
+      "year": 2023,
+      "round": 1,
+      "race": "Bahrain"
+    },
+    {
+      "year": 2023,
+      "round": 2,
+      "race": "Saudi Arabian"
+    },
+    {
+      "year": 2023,
+      "round": 4,
+      "race": "Azerbaijan"
+    },
+    {
+      "year": 2023,
+      "round": 5,
+      "race": "Miami"
+    },
+    {
+      "year": 2023,
+      "round": 6,
+      "race": "Monaco"
+    },
+    {
+      "year": 2023,
+      "round": 7,
+      "race": "Spanish"
+    },
+    {
+      "year": 2023,
+      "round": 9,
+      "race": "Austrian"
+    },
+    {
+      "year": 2023,
+      "round": 10,
+      "race": "British"
+    },
+    {
+      "year": 2023,
+      "round": 11,
+      "race": "Hungarian"
+    },
+    {
+      "year": 2023,
+      "round": 12,
+      "race": "Belgian"
+    },
+    {
+      "year": 2023,
+      "round": 13,
+      "race": "Dutch"
+    },
+    {
+      "year": 2023,
+      "round": 14,
+      "race": "Italian"
+    },
+    {
+      "year": 2023,
+      "round": 15,
+      "race": "Singapore"
+    },
+    {
+      "year": 2023,
+      "round": 16,
+      "race": "Japanese"
+    },
+    {
+      "year": 2023,
+      "round": 17,
+      "race": "Qatar"
+    },
+    {
+      "year": 2023,
+      "round": 18,
+      "race": "United States"
+    },
+    {
+      "year": 2023,
+      "round": 19,
+      "race": "Mexico City"
+    },
+    {
+      "year": 2023,
+      "round": 20,
+      "race": "São Paulo"
+    },
+    {
+      "year": 2023,
+      "round": 21,
+      "race": "Las Vegas"
+    },
+    {
+      "year": 2023,
+      "round": 22,
+      "race": "Abu Dhabi"
+    },
+    {
+      "year": 2024,
+      "round": 1,
+      "race": "Bahrain"
+    },
+    {
+      "year": 2024,
+      "round": 2,
+      "race": "Saudi Arabian"
+    },
+    {
+      "year": 2024,
+      "round": 3,
+      "race": "Australian"
+    },
+    {
+      "year": 2024,
+      "round": 4,
+      "race": "Japanese"
+    },
+    {
+      "year": 2024,
+      "round": 5,
+      "race": "Chinese"
+    },
+    {
+      "year": 2024,
+      "round": 6,
+      "race": "Miami"
+    },
+    {
+      "year": 2024,
+      "round": 7,
+      "race": "Emilia Romagna"
+    },
+    {
+      "year": 2024,
+      "round": 8,
+      "race": "Monaco"
+    },
+    {
+      "year": 2024,
+      "round": 9,
+      "race": "Canadian"
+    },
+    {
+      "year": 2024,
+      "round": 10,
+      "race": "Spanish"
+    },
+    {
+      "year": 2024,
+      "round": 11,
+      "race": "Austrian"
+    },
+    {
+      "year": 2024,
+      "round": 12,
+      "race": "British"
+    },
+    {
+      "year": 2024,
+      "round": 13,
+      "race": "Hungarian"
+    },
+    {
+      "year": 2024,
+      "round": 14,
+      "race": "Belgian"
+    },
+    {
+      "year": 2024,
+      "round": 15,
+      "race": "Dutch"
+    }
+  ],
+  "test": [
+    {
+      "year": 2024,
+      "round": 16,
+      "race": "Italian"
+    },
+    {
+      "year": 2024,
+      "round": 17,
+      "race": "Azerbaijan"
+    },
+    {
+      "year": 2024,
+      "round": 18,
+      "race": "Singapore"
+    },
+    {
+      "year": 2024,
+      "round": 19,
+      "race": "United States"
+    },
+    {
+      "year": 2024,
+      "round": 20,
+      "race": "Mexico City"
+    },
+    {
+      "year": 2024,
+      "round": 22,
+      "race": "Las Vegas"
+    },
+    {
+      "year": 2024,
+      "round": 23,
+      "race": "Qatar"
+    },
+    {
+      "year": 2024,
+      "round": 24,
+      "race": "Abu Dhabi"
+    }
+  ],
+  "wet_check": [
+    {
+      "year": 2024,
+      "round": 21,
+      "race": "São Paulo"
+    }
+  ],
+  "quarantined": [
+    {
+      "year": 2023,
+      "round": 3,
+      "race": "Australian"
+    },
+    {
+      "year": 2023,
+      "round": 8,
+      "race": "Canadian"
+    }
+  ]
+}
