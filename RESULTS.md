@@ -147,7 +147,11 @@ quarantines the whole race.
 | 2024 | 23 | Qatar | quarantined | 60 | 0 | 2 lap-1 retirements: UNKNOWN compound, phantom stint |
 | 2024 | 24 | Abu Dhabi | pass | 28 | 0 |  |
 
-## 2026-11-05: Compound pace ordering, 2023-24
+## 2026-11-05, refreshed 2026-12-23: Compound pace ordering, 2023-24
+
+Refreshed on the 44 usable races of the 2026-12-23 audit (`notes/race_audit.csv`,
+`notes/compound_pace_same_lap.csv`). The first run covered the 37 races usable then. These
+checks still gate nothing.
 
 Fresh-tyre check: `compound_pace_gaps`, laps with TyreLife up to 8, within-driver medians, 3s
 total fuel effect, a pair needs 3 drivers. Same-lap check: `scripts/compound_pace_same_lap.py`,
@@ -156,23 +160,26 @@ if the whole interval is backwards. Swap test: SOFT and HARD labels exchanged ac
 
 | Check | Races tested | Flagged | Swapped labels flagged |
 |---|---|---|---|
-| Fresh-tyre, fuel corrected | 38 | 24 | 20 of 38 |
-| Same-lap regression | 39 | 1 (Qatar 2023) | 6 of 39 |
+| Fresh-tyre, fuel corrected | 42 | 28 | 20 of 42 |
+| Same-lap regression | 43 | 1 (Qatar 2023) | 6 of 43 |
 
-Fresh-tyre flags are not label errors. In 18 of the 24 flagged races the swapped labels pass
+Untestable: 2 races in the fresh-tyre check, 1 (Brazil 2024, all wet) in the same-lap check.
+
+Fresh-tyre flags are not label errors. In 22 of the 28 flagged races the swapped labels pass
 the check, so wrong labels look better than real ones. Fresh mediums sit about 19% into a
-race on average and fresh hards 41%, so the check mostly measures when each tyre ran. 16 races stay flagged
-at fuel effects of 2, 3 and 4s; 31 are flagged at one or more of them. Bahrain 2024 is flagged
+race on average and fresh hards 41% (first run, not recomputed), so the check mostly measures
+when each tyre ran. 19 races stay flagged at fuel effects of 2, 3 and 4s; 34 are flagged at one
+or more of them. Bahrain 2024 is flagged
 despite its stops and compounds being checked.
 
-The same-lap check removes that bias but has little power, so its 38 passes prove little.
+The same-lap check removes that bias but has little power, so its 42 passes prove little.
 Pooled over races, same-lap gaps have the right sign but are small:
 
 | Pair | Races | Median gap | Share positive |
 |---|---|---|---|
 | Soft faster than medium | 21 | +0.03s | 52% |
-| Medium faster than hard | 35 | +0.12s | 66% |
-| Soft faster than hard | 19 | +0.10s | 63% |
+| Medium faster than hard | 38 | +0.11s | 63% |
+| Soft faster than hard | 20 | +0.12s | 65% |
 
 Neither check verifies compound labels race by race.
 
