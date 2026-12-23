@@ -134,3 +134,36 @@ def test_monotone_replay_passes_the_garbage_test(setup):
     clean = rp.replay(held, 20, model, comps, timeline, monotone=True)
     noisy = rp.replay(garbage(held, 20, np.random.default_rng(1)), 20, model, comps, timeline, monotone=True)
     pd.testing.assert_frame_equal(clean, noisy)
+
+
+def test_traffic_and_vsc_replay_passes_the_garbage_test(setup):
+    model, held, timeline, comps = setup
+    comps = rp.Components(**{**comps.__dict__, "vsc_slope": 0.38, "vsc_loss_drop": 4.0})
+    traffic = rp.Traffic(intercept=-2.6, slope=1.7, track={"T1": 0.3}, dirty_air=0.1, min_gap=0.7)
+    vsc = [(T0 + pd.Timedelta(seconds=3000), T0 + pd.Timedelta(seconds=3150))]
+    kwargs = dict(monotone=True, offsets="clean", traffic=traffic, vsc_periods=vsc)
+    for pace in ("model", "median"):
+        clean = rp.replay(held, 20, model, comps, timeline, pace, **kwargs)
+        noisy = rp.replay(garbage(held, 20, np.random.default_rng(2)), 20, model, comps, timeline, pace, **kwargs)
+        pd.testing.assert_frame_equal(clean, noisy)
+
+
+def test_a_held_car_stays_behind_and_a_much_faster_one_passes():
+    traffic = rp.Traffic(intercept=-2.6, slope=1.7, min_gap=0.7)
+    assert not traffic.passes(0.5, "X") and traffic.passes(3.0, "X")
+    timeline = pd.Series("GREEN", index=range(1, 11), dtype=object)
+    rows = []
+    for car, pace, offset in ((1, 92.0, 0.0), (2, 91.0, 3.3)):  # car 2 is 1s/lap faster, 0.3s behind at lap 4
+        for lap in range(1, 11):
+            rows.append({"RaceId": 1, "Year": 2024, "Round": 1, "Track": "X", "TotalLaps": 10, "DriverNumber": car,
+                         "Driver": f"D{car}", "Team": "T", "LapNumber": lap, "Stint": 1, "Compound": "MEDIUM",
+                         "CNumber": 3.0, "TyreLife": lap, "PitIn": False, "PitOut": False, "StartTrackTemp": 30.0,
+                         "StartAirTemp": 20.0, "LapTimeSeconds": pace,
+                         "LapStart": T0 + pd.Timedelta(seconds=offset + (lap - 1) * pace),
+                         "input_ok": True, "score_ok": True, "rain_ok": True})
+    laps = pd.DataFrame(rows)
+    comps = rp.Components(ratio={"GREEN": 1.0})
+    free = rp.replay(laps, 4, None, comps, timeline, pace="median")
+    held = rp.replay(laps, 4, None, comps, timeline, pace="median", traffic=traffic)
+    assert free.loc[10, 2] < free.loc[10, 1]  # free air: car 2 gets ahead
+    assert np.allclose(held.loc[10, 2] - held.loc[10, 1], 0.7)  # in traffic: held 0.7s behind

@@ -658,3 +658,60 @@ stop under SC 12.2s, under VSC 23.9s; SC train spacing 0.45s.
 
 Diagnostic only, not a rule change: without Monaco 2024 the position comparison would pass
 (-0.173 ± 0.058, 22/30), and finish gap would still fail (-0.79 ± 0.53, 16/30).
+
+## 2026-12-23: Stage A fix attempt: still FAIL (finish gap); constrained tyre model kept
+
+Setup: the one allowed fix, fixed in `notes/decisions.md` before running (commit b76c139).
+Tyre wear plus the in-race update g × age made non-decreasing in tyre age (running maximum),
+also used for the driver offsets. It changes laps after the cut in 16 of 62 race-cuts (g is
+negative in 34 of 62). Same 31 races, rule and components (old VSC component). Run once
+(`scripts/phase2_stage_a.py --fix`, `notes/phase2_stage_a_fix.md`).
+
+| Metric | Fixed replay | Pace-only | Diff (SE), median, better | Carry-forward | Diff (SE), median, better |
+|---|---|---|---|---|---|
+| Position MAE | 1.48 | 1.66 | -0.180 (0.057), -0.150, 23/31 pass | 1.92 | -0.437 (0.101), -0.450, 24/31 pass |
+| Finish gap MAE (s) | 13.86 | 14.83 | -0.97 (0.55), -0.27, 17/31 **fail** | 23.14 | -9.28 (2.49), -11.27, 26/31 pass |
+
+Against the first stage A run: position 1.53 to 1.48, finish gap 14.96 to 13.86. Monaco 2024
+drops from 59s to about 30s of gap error (Hamilton +68s, Verstappen +61s, from +186/+178).
+The rest of Monaco's error is cruising leaders against fresh-tyre cars, which a flat wear
+curve can't show.
+
+**Stage A fails: the replay doesn't beat pace-only by our rule on finish gap error** (1.8 SE,
+better in 17 of 31 races; the rule needs 2 SE and 60%). It passes on position. Per the
+clarification in `notes/decisions.md`, the constrained tyre model is kept, since pace-only has
+no tyre wear and can't compare strategies.
+
+## 2026-12-23: VSC diagnosis: partial laps inflated the VSC stop loss
+
+The first component labelled a lap VSC by the leader's lap window, so its 1.16 pace ratio
+mixes partly neutralised laps, and a fully neutralised in-lap's real slowdown was booked as
+pit loss (VSC stop 23.9s vs green 23.1s). Measured from each car's own neutralised seconds (31
+dry training races; laps with any SC or red excluded):
+
+| Share of own lap under VSC | Laps | Median ratio to green | IQR |
+|---|---|---|---|
+| 0 | 30,297 | 1.000 | 0.993-1.008 |
+| 0-25% | 55 | 1.060 | 1.010-1.083 |
+| 25-50% | 48 | 1.132 | 1.104-1.155 |
+| 50-75% | 73 | 1.229 | 1.200-1.257 |
+| 75-95% | 32 | 1.305 | 1.287-1.345 |
+| 95-100% | 22 (3 races) | 1.380 | 1.366-1.442 |
+
+Stop loss with each lap's VSC share accounted for (95% bootstrap over races):
+
+| Stops | Count | Races | Median loss | 95% interval |
+|---|---|---|---|---|
+| Green | 850 | 31 | 23.01s | 21.96-24.17 |
+| In-lap at least half under VSC | 15 | 4 | 18.93s | 13.22-26.81 |
+| Partly under VSC | 25 | 7 | 14.28s | 12.76-32.81 |
+
+A VSC stop is plausibly about 4s cheaper than a green one, but on 15 stops in 4 races the
+interval overlaps green. Corrected component (used from A2 on): pace slope 0.38 in the VSC
+share of the lap, stop loss reduced by 4.15s × the in-lap's VSC share (values on all 31 races;
+refitted per fold).
+
+**Traffic in the offsets (review check reproduced):** a car with all its usable pre-cut laps
+within 2s of the car ahead is predicted 15.2s too slow at the finish relative to one with none
+(stage A, slope within race-cut; positive in 27 of 31 races; within-race correlation 0.24).
+With the fixed tyre model: 15.7s, 27/31, 0.30.

@@ -282,3 +282,45 @@ assumption).
   if the fix still fails, the simulator keeps the constrained tyre model rather than
   pace-only, because pace-only has no tyre wear and can't compare strategies. The failure is
   stated in RESULTS.md and README, with the metrics on which it fails.
+
+## 2026-12-23: VSC component correction (separate from the stage A fix)
+
+The whole-lap VSC ratio (1.16) mixes laps only partly under the VSC, so a fully neutralised
+in-lap's slowdown was booked as pit loss (VSC stop 23.9s vs green 23.1s). Measured from the
+seconds each car's own lap was neutralised, lap time rises almost linearly with the VSC share
+(1.06, 1.13, 1.23, 1.31, 1.38 by share bins; 1.38 on 22 fully neutralised laps in 3 races).
+With that accounted for, a stop whose in-lap is at least half under VSC costs a median 18.9s
+(15 stops, 4 races, 95% bootstrap over races 13.2-26.8) against 23.0s green (850 stops,
+21.96-24.17). **Corrected component, used from A2 on:** VSC lap time × (1 + slope × share of
+the car's own lap under VSC), slope through the origin (0.38 on all 31 dry races); stop loss
+reduced by (green median - VSC-stop median) × the in-lap's VSC share (4.15s on all 31). SC
+handling is unchanged (whole-lap ratio by the leader's lap, plus bunching). The stage A fix
+run used the old component.
+
+## 2026-12-23: Stage A2 rules (fixed before the first scored run)
+
+- **A2** = stage A with the fix (total wear non-decreasing in age) + clean-air driver offsets
+  + traffic + the corrected VSC component. Hindsight mode, the same 31 dry training races and
+  two cuts.
+- **Clean-air offsets:** each driver's mean residual over usable laps before the cut that
+  start at least 2.0s behind the car ahead (or leading), if there are at least 5. Otherwise
+  (stated fallback): all usable laps before the cut, with the fitted dirty-air loss taken off
+  laps starting within 1.0s of the car ahead.
+- **Traffic**, fitted on the other 30 dry races with the fold's tyre model. A car starting a
+  green lap within 1.0s of the car ahead on the same lap (neither on an in- or out-lap, no
+  VSC on its lap) passes if the pass model gives P >= 0.5 for its free pace advantage. Pass
+  model: logistic in the advantage (the car ahead's expected lap time minus its own) plus
+  ridge-shrunk track terms (penalty 20), fitted on green following laps. Pass = ahead at the
+  next lap start. Otherwise it is held: its lap ends no earlier than the car ahead's plus the
+  min gap (median next-lap gap of held faster cars), and its own time gets the dirty-air loss
+  (median excess over expected of non-passing followers that are not faster). No traffic on
+  SC, VSC, restart or red laps.
+- **Stand-alone checks** (leave one race out): pass model Brier score vs the training base
+  rate; dirty-air loss MAE vs no loss, on the held race's following laps.
+- **Pass:** A2 beats carry-forward and pace-only (pace-only with the same corrected VSC) on
+  finishing position MAE and finish gap MAE, each by more than 2 SE paired by race and in at
+  least 60% of races. Also reported against stage A fixed.
+- **Diagnostics, not pass/fail:** pace-only with clean-air offsets; pace-only with clean-air
+  offsets + traffic; the tyre model with clean-air offsets and no traffic; A2 with the old
+  VSC component; pace-only with the old VSC component.
+- One logged fix attempt if A2 fails. No stage B.
