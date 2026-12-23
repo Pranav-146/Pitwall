@@ -435,3 +435,34 @@ full design is in `notes/phase2_stage_b.md` (revised version). The binding rules
   - Diagnosis: simulated gaps sit a median 3.9s above A2, a shift rather than too much or
     too little spread, so the approved τ multiplier is unlikely to fix it.
   - Not run; waiting for Pranav's decision.
+
+## 2026-12-23: Stage B fix attempt (the one allowed), fixed before scoring
+
+Chosen by Pranav; replaces the τ multiplier. Two parts, scored together once with the same
+rules, races, seeds and 1,000 runs. Passing stays deterministic. No other variants are scored.
+1. **Driver pace shrinkage** (only when the pace shift is on; with everything off the
+   simulator still equals A2):
+   - Each car's pre-cut offset is shrunk towards the field mean (the mean over cars at the
+     cut). λ = s² / (s² + v_pre).
+   - s² is the between-driver variance of true pace: the variance of the pre-cut offsets minus
+     mean v_pre, fitted on the other races, by cut.
+   - The simulated shift has mean −(1 − λ)(offset − field mean) and variance λ v_pre + τ².
+   - τ² is refitted around the shrunk mean: mean of ((d − m)² − w_post)/(1 − 1/k) − λ v_pre,
+     where m is the shrunk mean, centred like d. No tuned multiplier.
+2. **Race-level pit loss:**
+   - One shared draw per run, from the other races' errors in median green-stop loss (each
+     race's median against its fold's track median).
+   - Plus a draw per stop, from stop losses centred on their own race's median.
+- **Component checks run before scoring** (leave one race out; RESULTS.md and
+  notes/phase2_stage_b_fix_result.md):
+  - pace d coverage 0.558/0.825/0.944: pass;
+  - pit loss 0.529/0.817/0.965: pass (was 0.350/0.684/0.928).
+  - Reproduced: shrinkage slope −0.161/−0.092 against −0.146/−0.075 expected from estimation
+    error alone; race-level pit SD 2.56s.
+
+**Decided now, before scoring:**
+- If the fix passes, it becomes the hindsight simulator.
+- If it fails, it's kept only if both component checks pass (they do), otherwise the first
+  stage B version is kept. Either way, measured coverage is shown next to every interval,
+  with the rule that failed.
+- No more stage B attempts in v1.

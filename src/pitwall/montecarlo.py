@@ -49,6 +49,9 @@ class Spread:
     pit_resid: np.ndarray = field(default_factory=lambda: np.zeros(0))
     hazard: float = 0.0  # retirements per car-lap
     on: tuple = COMPONENTS
+    # Stage B fix (both unset = the first stage B version):
+    s2: float | None = None  # between-driver variance of true pace: shrink offsets towards the field mean
+    pit_race: np.ndarray = field(default_factory=lambda: np.zeros(0))  # race-level pit-loss errors, one per run
 
     def only(self, *names: str) -> "Spread":
         return replace(self, on=tuple(names))
@@ -169,6 +172,7 @@ def prepare(laps: pd.DataFrame, cut: int, model, comps: rp.Components, timeline:
     pos = pd.Series(np.arange(len(layout)))
     v_pre = (pre_cut_error(spread.pool, laps, cut, cars, np.random.default_rng(_seed(seed, 99)))
              if "shift" in spread.on and len(spread.pool) else pd.Series(0.0, index=cars))
+    offset = cut_offsets(inp, model, cut, g)
     return {**inp, "lap_index": lap_index, "ages": ages, "wear": wear,
             # A lap missing from a car's plan (a data gap) is NaN in the replay's grids; here it gets
             # no noise and age 0, and its lap time stays NaN as in the replay.
@@ -176,7 +180,31 @@ def prepare(laps: pd.DataFrame, cut: int, model, comps: rp.Components, timeline:
             "age": grid(future["TyreLife"].to_numpy()).fillna(0).to_numpy(dtype=int),
             "noisy": grid(noisy).fillna(False).to_numpy(dtype=bool), "layout": layout,
             "slot": grid(pos.to_numpy()).fillna(0).to_numpy(dtype=int),
-            "v_pre": v_pre.to_numpy(dtype=float), "timeline": timeline}
+            "v_pre": v_pre.to_numpy(dtype=float), "offset": offset.reindex(cars).to_numpy(dtype=float),
+            "timeline": timeline}
+
+
+def cut_offsets(inp: dict, model, cut: int, g: float | None = None) -> pd.Series:
+    """Each car's pre-cut offset as the A2 replay uses it: its green-lap prediction minus the
+    constrained tyre curve (with the in-race update and fuel), by car number."""
+    frame, future = inp["frame"], inp["future"]
+    if g is None:
+        curve = model.curve(frame)
+        g0, s = ev.inrace_slope(frame, curve, cut, 0.0, False)
+        g = 0.0 if s == 0 else g0 * s / (s + rp.SHRINK)
+    shifted = rp.monotone_wear(model, frame, g) - model.fuel_seconds * frame["LapNumber"] / frame["TotalLaps"]
+    return (future["Green"] - shifted.loc[future.index]).groupby(future["DriverNumber"]).mean()
+
+
+def shift_moments(offset: np.ndarray, v_pre: np.ndarray, tau2: float, s2: float | None):
+    """Mean and variance of each car's pace shift. Without s2: mean 0, variance tau2 + v_pre.
+    With s2: the offset is shrunk towards the field mean, lambda = s2 / (s2 + v_pre); mean
+    -(1 - lambda)(offset - field mean), variance lambda * v_pre + tau2."""
+    if s2 is None:
+        return np.zeros_like(v_pre), tau2 + v_pre
+    lam = s2 / (s2 + v_pre)
+    centred = offset - np.nanmean(offset)
+    return np.nan_to_num(-(1 - lam) * centred), lam * v_pre + tau2
 
 
 def simulate(prep: dict, comps: rp.Components, traffic: rp.Traffic, spread: Spread, runs: int, seed=0,
@@ -194,7 +222,11 @@ def simulate(prep: dict, comps: rp.Components, traffic: rp.Traffic, spread: Spre
     timeline, track, vsc = prep["timeline"], prep["track"], prep["vsc"]
     total = int(prep["frame"]["TotalLaps"].iloc[0])
 
-    shift = (rng["shift"].normal(size=(R, C)) * np.sqrt(spread.tau2 + prep["v_pre"])) if "shift" in on else np.zeros((R, C))
+    if "shift" in on:
+        mean, var = shift_moments(prep["offset"], prep["v_pre"], spread.tau2, spread.s2)
+        shift = mean + rng["shift"].normal(size=(R, C)) * np.sqrt(var)
+    else:
+        shift = np.zeros((R, C))
     pace = np.broadcast_to(green, (R, L, C)) + shift[:, None, :]
     if "slope" in on and spread.slope_var > 0:
         delta = rng["slope"].normal(size=R) * np.sqrt(spread.slope_var)
@@ -211,7 +243,10 @@ def simulate(prep: dict, comps: rp.Components, traffic: rp.Traffic, spread: Spre
         noise = flat[:, prep["slot"]] * prep["noisy"][None]
     pit = None
     if "pit" in on and len(spread.pit_resid):
-        pit = np.where(pit_in[None], rng["pit"].choice(spread.pit_resid, size=(R, L, C)), 0.0)
+        draws = rng["pit"].choice(spread.pit_resid, size=(R, L, C))
+        if len(spread.pit_race):  # one shared race-level error per run
+            draws = draws + rng["pit"].choice(spread.pit_race, size=R)[:, None, None]
+        pit = np.where(pit_in[None], draws, 0.0)
     retire_at = np.full((R, C), np.inf)
     if "retire" in on and spread.hazard > 0:
         hit = rng["retire"].random((R, L, C)) < spread.hazard

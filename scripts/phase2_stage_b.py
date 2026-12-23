@@ -260,7 +260,7 @@ def actual_passes(rows, cut, last):
     return int(rows.loc[(rows["LapNumber"] >= cut) & (rows["LapNumber"] <= last), "Passed"].sum())
 
 
-def run(table, chk, on, attribution=True):
+def run(table, chk, on, attribution=True, make_spread=None):
     folds, timelines, periods = load_folds(table)
     drv, rce = chk["drivers"], chk["races"]
     records = []
@@ -272,7 +272,7 @@ def run(table, chk, on, attribution=True):
         for ci, frac in enumerate(ev.CUTS):
             cut = ev.cut_lap(int(held["TotalLaps"].iloc[0]), frac)
             seed = [race, ci]
-            spread = spread_for(folds, drv, rce, race, frac, on)
+            spread = make_spread(race, frac) if make_spread else spread_for(folds, drv, rce, race, frac, on)
             prep = mc.prepare(held, cut, f["model"], f["comps"], tl, f["traffic"], vsc, spread, seed=seed)
             a2 = rp.replay(held, cut, f["model"], f["comps"], tl, "model", True, "costed", f["traffic"], vsc)
             zero = mc.simulate(prep, f["comps"], f["traffic"], mc.ZERO, 1, seed=seed, history=True)
@@ -506,15 +506,15 @@ def decile_table(cars, gaps):
                          "Finish gaps": np.histogram(gaps["PIT"].dropna(), bins)[0]}).set_index("PIT bin")
 
 
-def report(chk, out):
+def report(chk, out, title="Phase 2 stage B: Monte Carlo, hindsight mode", check_lines=None):
     records, gate, mode = out["records"], out["gate"], out["mode"]
     cars, gaps = score(records)
-    lines = ["# Phase 2 stage B: Monte Carlo, hindsight mode", "",
+    lines = [f"# {title}", "",
              f"31 dry training races, cuts at 25% and 50%, {RUNS} runs per race and cut, everything fitted without "
              "the replayed race. Rules in notes/decisions.md (2026-12-23) and notes/phase2_stage_b.md, fixed before "
              "running. With every random component off, the simulator reproduced the A2 fix replay on all 62 "
              "race-cuts (to 1e-9 s, asserted in the run).", ""]
-    lines += checks_report(chk)
+    lines += check_lines if check_lines is not None else checks_report(chk)
     lines += ["## Passing gate (pass counts only, decided before scoring)", "",
               f"- (a) actual episodes: expected {gate['episodes_expected']:.0f} vs actual {gate['episodes_actual']} "
               f"({gate['a_err']:+.1%}; limit ±15%).",
@@ -569,7 +569,7 @@ def report(chk, out):
     shift = np.concatenate([np.nanmedian(r["Gap"].astype(float), axis=0) - r["A2Gap"] for r in records if len(r["Lead"])])
     ref = [np.nanmean(r["Gap"][:, int(np.argmin(r["A2Gap"]))].astype(float) == 0) for r in records if len(r["Lead"])]
     err = gaps["A2Gap"] - gaps["Gap"]
-    lines += ["## Diagnosis of the finish-gap failure (explanation only)", "",
+    lines += ["## Where simulated gaps sit against A2 (explanation only)", "",
               f"- A2's own gap errors are centred: median {err.median():+.2f}s (mean {err.mean():+.2f}s), over-predicted for "
               f"{(err > 0).mean():.0%} of cars.",
               f"- The simulation moves gaps up: simulated median gap minus A2 gap, median {np.median(shift):+.2f}s "
@@ -597,8 +597,223 @@ def report(chk, out):
     return "\n".join(lines) + "\n", ok, cars, gaps
 
 
+# --- Stage B fix: offset shrinkage and race-level pit loss ----------------------------------
+
+FIX_CHECKS = DATA / "phase2_stage_b_fix_checks.pkl"
+FIX_RUN = DATA / "phase2_stage_b_fix_run.pkl"
+FIX_REPORT = REPO_ROOT / "notes" / "phase2_stage_b_fix_result.md"
+SHIFT_DIAG = DATA / "phase2_stage_b_shift_diagnostic.parquet"
+NO_PASSING = tuple(c for c in mc.COMPONENTS if c != "passing")
+
+
+def fix_inputs(table, chk):
+    """Per training race-cut (its own fold): every car's pre-cut offset (centred over the cars at
+    the cut), v_pre, and s2_j = variance of the offsets minus mean v_pre. Per race: the error in
+    its median green pit loss against the fold's track median, and stop losses centred on the
+    race median."""
+    folds, timelines, periods = load_folds(table)
+    offs, s2, pit_err, pit_res = [], [], [], []
+    for race in sorted(folds):
+        f = folds[race]
+        held = table[table["RaceId"] == race]
+        for frac in ev.CUTS:
+            cut = ev.cut_lap(int(held["TotalLaps"].iloc[0]), frac)
+            inp = rp.replay_inputs(held, cut, f["model"], f["comps"], timelines[race], "model", True, "costed",
+                                   f["traffic"], vsc_of(periods, race))
+            o = mc.cut_offsets(inp, f["model"], cut)
+            des = chk["designs"][(race, frac)]
+            v = pd.Series(des["v_pre"], index=des["drivers"])
+            o = o.reindex(v.index)
+            oc = o - o.mean()
+            s2.append({"RaceId": race, "Cut": frac, "VarOffsets": float(oc.var(ddof=1)), "MeanVpre": float(v.mean()),
+                       "s2": float(oc.var(ddof=1) - v.mean())})
+            offs += [{"RaceId": race, "Cut": frac, "DriverNumber": c, "Offset": float(oc[c]), "v_pre_all": float(v[c])}
+                     for c in v.index]
+        g = f["green"]
+        pred = f["comps"].track_loss.get(held["Track"].iloc[0], f["comps"].pooled_loss)
+        if len(g):
+            pit_err.append({"RaceId": race, "Track": held["Track"].iloc[0], "Stops": len(g),
+                            "MedianLoss": float(g["Loss"].median()), "Predicted": pred, "Error": float(g["Loss"].median() - pred)})
+            pit_res.append(pd.DataFrame({"RaceId": race, "Loss": g["Loss"].to_numpy(),
+                                         "Resid": (g["Loss"] - g["Loss"].median()).to_numpy(), "Pred": pred}))
+        print(race, "fix inputs", flush=True)
+    return pd.DataFrame(offs), pd.DataFrame(s2), pd.DataFrame(pit_err), pd.concat(pit_res, ignore_index=True)
+
+
+def s2_for(s2, race, frac):
+    r = s2[(s2["RaceId"] != race) & (s2["Cut"] == frac)]
+    return max(float(r["s2"].mean()), 1e-6)
+
+
+def shrunk_rows(drv, offs, s2):
+    """Driver rows with the shrunk expected shift m (centred over the kept drivers, like d),
+    each race's lambda from its own fold's s2."""
+    d = drv.merge(offs, on=["RaceId", "Cut", "DriverNumber"], how="left")
+    own = {(r, c): s2_for(s2, r, c) for r, c in d[["RaceId", "Cut"]].drop_duplicates().itertuples(index=False)}
+    d["s2"] = [own[(r, c)] for r, c in zip(d["RaceId"], d["Cut"])]
+    d["lam"] = d["s2"] / (d["s2"] + d["v_pre"])
+    d["m"] = -(1 - d["lam"]) * d["Offset"]
+    grp = d.groupby(["RaceId", "Cut"])
+    d["m_c"] = d["m"] - grp["m"].transform("mean")
+    d["o_c"] = d["Offset"] - grp["Offset"].transform("mean")
+    return d
+
+
+def tau2_fix(d, race, frac):
+    r = d[(d["RaceId"] != race) & (d["Cut"] == frac)]
+    q = ((r["d"] - r["m_c"]) ** 2 - r["w_post"]) / (1 - 1 / r["k"]) - r["lam"] * r["v_pre"]
+    return max(float(q.mean()), 0.0)
+
+
+def fix_spread(folds, chk, fx, race, frac):
+    d, s2, pit_err, pit_res = fx["rows"], fx["s2"], fx["pit_err"], fx["pit_res"]
+    _, slope_var = variances(chk["drivers"], chk["races"], race, frac)
+    return mc.Spread(pool=pool_for(folds, race), tau2=tau2_fix(d, race, frac), slope_var=slope_var,
+                     pit_resid=pit_res.loc[pit_res["RaceId"] != race, "Resid"].to_numpy(),
+                     pit_race=pit_err.loc[pit_err["RaceId"] != race, "Error"].to_numpy(),
+                     hazard=hazard_for(folds, race), s2=s2_for(s2, race, frac), on=NO_PASSING)
+
+
+def fix_checks(table):
+    chk = pickle.loads(CHECKS.read_bytes())
+    folds, timelines, periods = load_folds(table)
+    offs, s2, pit_err, pit_res = fix_inputs(table, chk)
+    rows = shrunk_rows(chk["drivers"], offs, s2)
+    rng = np.random.default_rng(2027)
+    pits = {"Pace: driver effect d (shrunk)": [], "Pit loss (race + stop draws)": [], "Pit loss (first version)": []}
+    per_fold = []
+    for race in sorted(folds):
+        for frac in ev.CUTS:
+            des = chk["designs"][(race, frac)]
+            tau2 = tau2_fix(rows, race, frac)
+            s2r = s2_for(s2, race, frac)
+            _, slope_var = variances(chk["drivers"], chk["races"], race, frac)
+            o = offs[(offs.RaceId == race) & (offs.Cut == frac)].set_index("DriverNumber")["Offset"].reindex(des["drivers"]).to_numpy()
+            mean, var = mc.shift_moments(o, des["v_pre"], tau2, s2r)
+            G = len(des["drivers"])
+            shift = mean + rng.normal(size=(NOISE_DRAWS, G)) * np.sqrt(var)
+            delta = rng.normal(size=NOISE_DRAWS) * np.sqrt(slope_var)
+            e = (shift[:, des["codes"]] + delta[:, None] * des["age"][None, :]
+                 + mc.layout_noise(pool_for(folds, race), des["layout"], NOISE_DRAWS, rng)[:, des["slot"]])
+            d_sim, _ = mc.post_cut_fit(e, des["codes"], des["age"])
+            for g in range(G):
+                if not np.isnan(des["d"][g]):
+                    pits["Pace: driver effect d (shrunk)"].append(mc.quantile_pit(d_sim[:, g], des["d"][g]))
+            per_fold.append({"RaceId": race, "Cut": frac, "tau": np.sqrt(tau2), "s2": s2r})
+        held_err = pit_res[pit_res.RaceId == race]
+        if len(held_err):
+            err_pool = pit_err.loc[pit_err.RaceId != race, "Error"].to_numpy()
+            res_pool = pit_res.loc[pit_res.RaceId != race, "Resid"].to_numpy()
+            total = rng.choice(err_pool, 20000) + rng.choice(res_pool, 20000)
+            y = (held_err["Loss"] - held_err["Pred"]).to_numpy()
+            pits["Pit loss (race + stop draws)"] += [mc.quantile_pit(total, v) for v in y]
+            old = np.sort(pit_pool(folds, race))
+            pits["Pit loss (first version)"] += list(np.searchsorted(old, y) / len(old))
+        print(race, "fix checked", flush=True)
+    out = {"offs": offs, "s2": s2, "pit_err": pit_err, "pit_res": pit_res, "rows": rows,
+           "pits": {k: np.array(v) for k, v in pits.items()}, "per_fold": pd.DataFrame(per_fold)}
+    FIX_CHECKS.write_bytes(pickle.dumps(out))
+    return out
+
+
+def fix_check_lines(fx):
+    d, s2, pe, pf = fx["rows"], fx["s2"], fx["pit_err"], fx["per_fold"]
+    lines = ["## Fix component checks (leave one race out, before scoring)", "",
+             pc.plain(pd.DataFrame([fmt_cov(k, v) for k, v in fx["pits"].items()]).set_index("Check")), ""]
+    for frac in ev.CUTS:
+        r = d[(d.Cut == frac) & d.d.notna()]
+        slope = float((r.d * r.o_c).sum() / (r.o_c ** 2).sum())
+        expected = float((-(1 - r.lam) * r.o_c ** 2).sum() / (r.o_c ** 2).sum())
+        gain = ((r.d - r.m_c) ** 2 - r.d ** 2).groupby(r.RaceId).mean()
+        sc = s2[s2.Cut == frac]
+        f = pf[pf.Cut == frac]
+        lines.append(
+            f"- **Shrinkage, {int(frac * 100)}% cut:** SD of pre-cut offsets {np.sqrt(sc.VarOffsets.mean()):.3f}s, mean "
+            f"v_pre {sc.MeanVpre.mean():.4f}, so between-driver variance s² {sc.s2.mean():.4f} (per fold "
+            f"{f.s2.min():.4f}-{f.s2.max():.4f}); λ median {r.lam.median():.2f} (range {r.lam.min():.2f}-{r.lam.max():.2f}). "
+            f"Post-cut shift d regressed on the centred pre-cut offset: slope {slope:+.3f}, against {expected:+.3f} expected "
+            f"from estimation error alone. Held-out MSE change from shrinking: {gain.mean():+.4f} (SE "
+            f"{gain.std(ddof=1) / np.sqrt(len(gain)):.4f}), better in {int((gain < 0).sum())}/{len(gain)} races. Refitted "
+            f"τ around the shrunk mean: {f.tau.median():.3f}s (folds {f.tau.min():.3f}-{f.tau.max():.3f}).")
+    lines.append(f"- **Race-level pit loss:** errors in each race's median green-stop loss against the fold's track "
+                 f"median, {len(pe)} races: SD {pe.Error.std():.2f}s, mean {pe.Error.mean():+.2f}s. Stop residuals "
+                 f"centred within each race: SD {fx['pit_res'].Resid.std():.2f}s.")
+    return lines + [""]
+
+
+def fix_main(table, report_only=False):
+    chk = pickle.loads(CHECKS.read_bytes())
+    fx = pickle.loads(FIX_CHECKS.read_bytes())
+    folds, _, _ = load_folds(table)
+    first = pickle.loads(RUN.read_bytes())
+    if report_only:
+        out = pickle.loads(FIX_RUN.read_bytes())
+    else:
+        records = run(table, chk, NO_PASSING, attribution=False,
+                      make_spread=lambda race, frac: fix_spread(folds, chk, fx, race, frac))
+        out = {"records": records, "gate": first["gate"], "mode": "deterministic"}
+        FIX_RUN.write_bytes(pickle.dumps(out))
+    global FIGURE
+    FIGURE = REPO_ROOT / "notes" / "figures" / "phase2_stage_b_fix_pit.png"
+    text, ok, cars, gaps = report(chk, out, "Phase 2 stage B fix: offset shrinkage and race-level pit loss",
+                                  check_lines=fix_check_lines(fx))
+    FIX_REPORT.write_text(text, encoding="utf-8")
+    print(text)
+
+
+def shift_diagnostic(table):
+    """First stage B version: each component on alone (passing deterministic), 1,000 runs, the
+    scored run's seeds: how far it moves the simulated gaps from A2's."""
+    chk = pickle.loads(CHECKS.read_bytes())
+    folds, timelines, periods = load_folds(table)
+    rows = []
+    for race in sorted(folds):
+        f = folds[race]
+        held = table[table["RaceId"] == race]
+        tl, vsc = timelines[race], vsc_of(periods, race)
+        for ci, frac in enumerate(ev.CUTS):
+            cut = ev.cut_lap(int(held["TotalLaps"].iloc[0]), frac)
+            seed = [race, ci]
+            spread = spread_for(folds, chk["drivers"], chk["races"], race, frac, NO_PASSING)
+            prep = mc.prepare(held, cut, f["model"], f["comps"], tl, f["traffic"], vsc, spread, seed=seed)
+            zero = mc.simulate(prep, f["comps"], f["traffic"], mc.ZERO, 1, seed=seed)
+            lead_act = rp.actual_state(held, f["results"], cut, tl)["finish"]["LeadLap"]
+            cars = prep["cars"]
+            lead = [c for c in lead_act.index if c in cars and np.isfinite(zero["final"][0, cars.index(c)])]
+            if not lead:
+                continue
+            lcols = np.array([cars.index(c) for c in lead])
+            a2 = mc.gaps(zero, lcols)[0]
+            for name in ("all",) + NO_PASSING:
+                sp = spread if name == "all" else spread.only(name)
+                g = mc.gaps(mc.simulate(prep, f["comps"], f["traffic"], sp, RUNS, seed=seed), lcols)
+                rows += [{"RaceId": race, "Cut": frac, "Component": name, "Car": c,
+                          "MeanShift": float(np.nanmean(g[:, j]) - a2[j]),
+                          "MedianShift": float(np.nanmedian(g[:, j]) - a2[j])} for j, c in enumerate(lead)]
+        print(race, "shift diagnostic", flush=True)
+    out = pd.DataFrame(rows)
+    out.to_parquet(SHIFT_DIAG)
+    return out
+
+
+def shift_table(diag):
+    t = diag.groupby("Component").agg(MeanShift=("MeanShift", "mean"), MedianShift=("MedianShift", "median"),
+                                      ShareUp=("MedianShift", lambda v: (v > 0).mean()), Cars=("Car", "size"))
+    return t.reindex(["all"] + list(NO_PASSING))
+
+
+
 def main() -> None:
     table = load_lap_table("train")
+    if "--fix-checks" in sys.argv:
+        print("\n".join(fix_check_lines(fix_checks(table))))
+        return
+    if "--fix" in sys.argv or "--fix-report" in sys.argv:
+        fix_main(table, report_only="--fix-report" in sys.argv)
+        return
+    if "--shift-diagnostic" in sys.argv:
+        print(pc.plain(shift_table(shift_diagnostic(table)).round(3)))
+        return
     if "--checks" in sys.argv:
         chk = checks(table)
         print("\n".join(checks_report(chk)))

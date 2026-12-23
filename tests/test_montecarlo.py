@@ -168,3 +168,55 @@ def test_a_missing_plan_lap_is_handled_as_the_replay_handles_it(setup):
 def test_vectorised_bunching_matches_the_replay_with_a_nan_car():
     clock = np.array([[0.0, np.nan, 3.0, 10.0]])
     assert np.allclose(mc.bunch(clock, 0.5, 100.0)[0], rp._bunch(clock[0], 0.5, 100.0), equal_nan=True)
+
+
+def test_cut_offsets_are_the_replay_offsets(setup):
+    model, held, timeline, comps = setup
+    inp = rp.replay_inputs(held, 20, model, comps, timeline, "model", True, "costed", TRAFFIC, None)
+    frame, future = inp["frame"], inp["future"]
+    curve = model.curve(frame)
+    g0, s = rp.ev.inrace_slope(frame, curve, 20, 0.0, False)
+    g = 0.0 if s == 0 else g0 * s / (s + rp.SHRINK)
+    shifted = rp.monotone_wear(model, frame, g) - model.fuel_seconds * frame["LapNumber"] / frame["TotalLaps"]
+    per_lap = (future["Green"] - shifted.loc[future.index]).groupby(future["DriverNumber"])
+    assert (per_lap.max() - per_lap.min()).max() < 1e-9  # one offset per car, on every future lap
+    off = mc.cut_offsets(inp, model, 20)
+    assert np.allclose(off.reindex(inp["cars"]), per_lap.mean().reindex(inp["cars"])) and off.std() > 0
+
+
+def test_shrinkage_moves_offsets_towards_the_field_mean():
+    offset = np.array([0.6, 0.0, -0.6])
+    v_pre = np.array([0.05, 0.05, 0.2])
+    mean, var = mc.shift_moments(offset, v_pre, 0.04, 0.1)
+    lam = 0.1 / (0.1 + v_pre)
+    assert np.allclose(mean, -(1 - lam) * offset) and np.allclose(var, lam * v_pre + 0.04)
+    assert mean[0] < 0 < mean[2] and abs(mean[2]) > abs(mean[0])  # noisier estimate, more shrinkage
+    m0, v0 = mc.shift_moments(offset, v_pre, 0.04, None)
+    assert np.allclose(m0, 0) and np.allclose(v0, 0.04 + v_pre)
+
+
+def test_shrunk_shift_has_the_stated_mean_and_variance(setup):
+    model, held, timeline, comps = setup
+    spread = mc.Spread(pool=np.random.default_rng(1).normal(0, 0.4, 5000), tau2=0.03, s2=0.05, on=("shift",))
+    prep = mc.prepare(held, 20, model, comps, timeline, TRAFFIC, None, spread)
+    mean, var = mc.shift_moments(prep["offset"], prep["v_pre"], 0.03, 0.05)
+    assert np.abs(mean).max() > 0.01
+    zero = mc.simulate(prep, comps, None, mc.ZERO, 1)["final"][0]
+    sim = mc.simulate(prep, comps, None, spread, runs=4000, seed=1)
+    # Without traffic, a car's finish moves by its shift times its laps (SC bunching aside): check sign.
+    moved = np.nanmean(sim["final"] - zero, axis=0)
+    assert np.corrcoef(moved, mean)[0, 1] > 0.5
+
+
+def test_race_level_pit_error_is_shared_by_every_stop_in_a_run(setup):
+    model, held, _, comps = setup
+    green = pd.Series("GREEN", index=range(1, 51), dtype=object)  # no SC, so no bunching
+    spread = mc.Spread(pit_resid=np.zeros(10), pit_race=np.array([-3.0, 3.0]), on=("pit",))
+    prep = mc.prepare(held, 13, model, comps, green, None, None, spread)
+    zero = mc.simulate(prep, comps, None, mc.ZERO, 1)["final"][0]
+    sim = mc.simulate(prep, comps, None, spread, runs=50, seed=2)
+    stops = (prep["grids"]["PitIn"].to_numpy() > 0).sum(axis=0)
+    per_stop = (sim["final"] - zero)[:, stops > 0] / stops[stops > 0]
+    assert np.allclose(np.abs(per_stop), 3.0)  # every stop gets the run's race error...
+    assert np.allclose(per_stop, per_stop[:, :1])  # ...the same one for every car
+    assert (per_stop[:, 0] > 0).any() and (per_stop[:, 0] < 0).any()
