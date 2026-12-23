@@ -209,3 +209,8 @@ answer. No practice-session data.
   doesn't make absolute worse by more than 1 SE. Otherwise linear is final. No extra variants
   afterwards.
 - Check that the total predicted wear curves are sensible.
+- **Result (2026-12-23): linear is final.** LightGBM (best of 12: 7 leaves, 500 min child,
+  100 trees) failed the rule: pre-race -0.010 ± 0.012 (16/35 races), stop step +0.004 ± 0.006
+  (16/33). The Phase 1 model is linear, no compound, race slopes pooled at ridge 3,000, track
+  weight 1.0, in-race shrink 10,000, within-stint update, driver prior weight 0. Not yet run on
+  the test set; waiting for confirmation.

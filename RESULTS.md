@@ -447,3 +447,67 @@ race-specific, C-number or S/M/H, lands within ±0.02s of none.
 Fitted global gaps on all 35 races, fresh tyre vs the reference: C1 +0.02, C2 +0.08, C4(+C5)
 -0.06s vs C3; S/M/H puts a fresh soft 0.13s *slower* than a medium and a hard 0.08s slower.
 Too small and partly backwards to use in the simulator.
+
+## 2026-12-23: Phase 1 LightGBM attempt (one time-boxed run), linear final
+
+Setup: leave-one-race-out over the 35 training races; test set not run. Rules fixed in
+`notes/decisions.md` before running. Script `scripts/phase1_boosting.py`, full tables in
+`notes/phase1_boosting.md`. Fixed in-race settings: shrink 10,000, within-stint update,
+driver prior weight 0. MAE in seconds, mean over races; differences paired by race.
+
+**Base ridge check** (`scripts/phase1_ridge.py`, "linear, no compound" with race slopes
+pooled, track weight 1.0, tried once):
+
+| Race ridge | Pre-race degradation | Stop step | Absolute |
+|---|---|---|---|
+| 300 | 0.888 | 0.668 | 0.679 |
+| 1,000 | 0.881 | 0.661 | 0.677 |
+| 3,000 | 0.876 | 0.657 | 0.675 |
+
+3,000 picked on stop step and fixed. Pooling is mixed against linear, no compound (track
+0.5): better on stops (0.657 vs 0.677) and pre-race (0.876 vs 0.897), slightly worse on
+absolute (+0.008, better in 10 of 34 races).
+
+**LightGBM:** L1 objective, lr 0.03, L2 1.0, fitted on nested out-of-fold residuals of the
+base (each training race's residuals from a base fitted without it and without the outer
+held-out race), driver-within-race mean removed. Features: tyre age, age at stint start, race
+fraction, race length, stint number, S/M/H, C-number (C5 to C4), start track and air temperature,
+the base's race-slope prior. No IDs. 12 settings; the best by stop step + pre-race degradation
+is num_leaves 7, min_child_samples 500, 100 trees. Bigger trees (31 leaves, 1,000 trees) get
+worse on every metric.
+
+Win rule against the base (picked setting):
+
+| Metric | Base | LightGBM | Mean diff | SE | Median diff | Races better | Rule |
+|---|---|---|---|---|---|---|---|
+| Degradation, pre-race | 0.876 | 0.866 | -0.010 | 0.012 | +0.006 | 16/35 | fail |
+| Degradation, in-race | 0.769 | 0.766 | -0.003 | 0.010 | +0.002 | 17/35 | - |
+| Stop step | 0.657 | 0.661 | +0.004 | 0.006 | +0.001 | 16/33 | fail |
+| Absolute | 0.675 | 0.657 | -0.017 | 0.012 | -0.018 | 23/34 | pass |
+
+**Verdict: linear is final** (the base: linear, no compound, race ridge 3,000, track weight
+1.0). LightGBM fails both required metrics; the median race is slightly worse on both. Its
+absolute gain (-0.017 ± 0.012, 23/34) is under 1.5 SE, picked as the best of 12, and not
+part of the rule, so it is noted, not acted on. No further variants.
+
+Wear-curve check (picked setting, fitted on all 35 races, second stint from lap 20 of 57):
+the base curve is concave (0.67s at age 10, 1.27s at 20, 1.89s at 35). LightGBM adds
+0.03-0.06s up to age 25, then steepens it (+0.32s by age 35, where training laps are
+few). Compound labels move it by under 0.015s. Monotonic and sensible, with no compound
+signal.
+
+**Signed stop residuals** (Phase 2 compound-gap evidence). Out-of-fold base with no compound
+terms, so equal wear across compounds is assumed. Error = actual fuel-corrected step minus
+predicted; regressed on an intercept + (new is c) − (old is c), medium the reference; 95%
+interval from 2,000 bootstrap resamples of races. 889 stops, 33 races.
+
+| Track weight | Hard vs medium | Soft vs medium | Intercept |
+|---|---|---|---|
+| 0.5 | +0.055 (-0.085 to +0.215) | +0.168 (+0.023 to +0.305) | -0.163 |
+| 1.0 | +0.054 (-0.084 to +0.210) | +0.143 (0.000 to +0.271) | -0.141 |
+
+The track-0.5 numbers match the review's (+0.05, +0.17). Reading: hard vs medium is probably
+small in race pace. Soft slower than medium is backwards, likely confounded by when softs are
+run (short stints, late or at tracks where they are not the race tyre), so it is not used as a
+simulator prior. The negative intercept says new stints come out about 0.15s faster than the
+base predicts whatever the compound, i.e. the step is underpredicted overall.
