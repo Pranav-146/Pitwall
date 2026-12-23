@@ -1,10 +1,8 @@
 import pandas as pd
 import pytest
 
-from pitwall.data import REPO_ROOT
-from pitwall.splits import build_splits, load_splits
+from pitwall.splits import build_splits
 
-AUDIT = pd.read_csv(REPO_ROOT / "notes" / "race_audit.csv")
 GROUPS = ["train", "test", "wet_check", "quarantined"]
 
 
@@ -12,18 +10,13 @@ def keys(races: list[dict]) -> list[tuple[int, int]]:
     return [(race["year"], race["round"]) for race in races]
 
 
-@pytest.fixture(scope="module")
-def splits():
-    return load_splits()
+def test_splits_file_matches_the_audit(splits, audit):
+    assert splits == build_splits(audit)
 
 
-def test_splits_file_matches_the_audit(splits):
-    assert splits == build_splits(AUDIT)
-
-
-def test_every_race_is_in_exactly_one_group(splits):
+def test_every_race_is_in_exactly_one_group(splits, audit):
     assigned = [key for group in GROUPS for key in keys(splits[group])]
-    assert sorted(assigned) == sorted(zip(AUDIT["Year"], AUDIT["Round"]))
+    assert sorted(assigned) == sorted(zip(audit["Year"], audit["Round"]))
 
 
 def test_training_races_all_come_before_the_test_window(splits):
@@ -42,8 +35,8 @@ def test_brazil_2024_is_held_out_of_train_and_test(splits):
     assert (2024, 21) not in keys(splits["train"]) + keys(splits["test"])
 
 
-def test_quarantined_races_never_model(splits):
-    quarantined = AUDIT[AUDIT["Status"] == "quarantined"]
+def test_quarantined_races_never_model(splits, audit):
+    quarantined = audit[audit["Status"] == "quarantined"]
     assert sorted(keys(splits["quarantined"])) == sorted(zip(quarantined["Year"], quarantined["Round"]))
 
 
