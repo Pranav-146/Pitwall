@@ -39,12 +39,24 @@ def lap_intervals(laps: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
     return start, end.fillna(start + typical)
 
 
+def race_messages(race_control: pd.DataFrame) -> pd.DataFrame:
+    """Race control messages in time order, up to the first chequered flag.
+
+    Flags after it don't neutralise the race: Australia 2023 shows a RED a minute after the
+    chequered flag, while cars were on the slowing-down lap.
+    """
+    ordered = race_control.sort_values("date", kind="stable")
+    chequered = (ordered["flag"] == "CHEQUERED").to_numpy()
+    return ordered.iloc[: chequered.argmax()] if chequered.any() else ordered
+
+
 def neutralised_periods(
     race_control: pd.DataFrame, race_end: pd.Timestamp
 ) -> list[tuple[pd.Timestamp, pd.Timestamp]]:
-    """Time spans under SC, VSC or red flag. A VSC that becomes an SC is one span."""
+    """Time spans under SC, VSC or red flag before the chequered flag. A VSC that becomes an
+    SC is one span."""
     periods, opened, red = [], None, False
-    for row in race_control.sort_values("date", kind="stable").itertuples():
+    for row in race_messages(race_control).itertuples():
         message = row.message
         is_red = row.flag == "RED"  # exact match: CHEQUERED contains "RED"
         if is_red or message in ("SAFETY CAR DEPLOYED", "VIRTUAL SAFETY CAR DEPLOYED"):
@@ -61,9 +73,10 @@ def neutralised_periods(
 
 
 def red_flag_periods(race_control: pd.DataFrame) -> list[tuple[pd.Timestamp, pd.Timestamp]]:
-    """Time spans under a red flag, each ending when the session restarts."""
+    """Time spans under a red flag before the chequered flag, each ending when the session
+    restarts."""
     periods, opened = [], None
-    for row in race_control.sort_values("date", kind="stable").itertuples():
+    for row in race_messages(race_control).itertuples():
         if row.flag == "RED" and opened is None:
             opened = row.date
         elif opened is not None and row.message == "SESSION STARTED":

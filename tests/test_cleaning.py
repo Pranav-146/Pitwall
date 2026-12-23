@@ -96,6 +96,27 @@ def test_red_flag_periods_ignore_safety_cars():
     assert red_flag_periods(race_control) == [(at(100), at(300)), (at(800), at(800))]
 
 
+def test_red_flag_after_the_chequered_flag_is_ignored():
+    # Australia 2023: third red flag, restart, chequered at 07:35:58, another RED at 07:37:06.
+    race_control = messages(
+        (at(100), "RED FLAG", "RED", None),
+        (at(300), "SESSION STARTED", None, None),
+        (at(476), "SESSION FINISHED", None, None),
+        (at(478), "CHEQUERED FLAG", "CHEQUERED", None),
+        (at(546), "RED FLAG", "RED", None),
+    )
+    assert red_flag_periods(race_control) == [(at(100), at(300))]
+    assert neutralised_periods(race_control, at(600)) == [(at(100), at(300))]
+
+
+def test_vsc_running_to_the_flag_still_ends_at_race_end():
+    race_control = messages(
+        (at(100), "VIRTUAL SAFETY CAR DEPLOYED", None, None),
+        (at(478), "CHEQUERED FLAG", "CHEQUERED", None),
+    )
+    assert neutralised_periods(race_control, at(600)) == [(at(100), at(600))]
+
+
 def test_lap_1_is_not_an_outlap():
     laps = make_laps([90.0] * 3)
     laps["PitOut"] = [True, False, True]
