@@ -1,47 +1,47 @@
-year,round,race,hard,medium,soft,source_url,retrieved
-2023,1,Bahrain,C1,C2,C3,https://en.wikipedia.org/wiki/2023_Bahrain_Grand_Prix,2026-11-07
-2023,2,Saudi Arabian,C2,C3,C4,https://en.wikipedia.org/wiki/2023_Saudi_Arabian_Grand_Prix,2026-11-07
-2023,3,Australian,C2,C3,C4,https://en.wikipedia.org/wiki/2023_Australian_Grand_Prix,2026-11-07
-2023,4,Azerbaijan,C3,C4,C5,https://en.wikipedia.org/wiki/2023_Azerbaijan_Grand_Prix,2026-11-07
-2023,5,Miami,C2,C3,C4,https://en.wikipedia.org/wiki/2023_Miami_Grand_Prix,2026-11-07
-2023,6,Monaco,C3,C4,C5,https://en.wikipedia.org/wiki/2023_Monaco_Grand_Prix,2026-11-07
-2023,7,Spanish,C1,C2,C3,https://en.wikipedia.org/wiki/2023_Spanish_Grand_Prix,2026-11-07
-2023,8,Canadian,C3,C4,C5,https://en.wikipedia.org/wiki/2023_Canadian_Grand_Prix,2026-11-07
-2023,9,Austrian,C3,C4,C5,https://en.wikipedia.org/wiki/2023_Austrian_Grand_Prix,2026-11-07
-2023,10,British,C1,C2,C3,https://en.wikipedia.org/wiki/2023_British_Grand_Prix,2026-11-07
-2023,11,Hungarian,C3,C4,C5,https://en.wikipedia.org/wiki/2023_Hungarian_Grand_Prix,2026-11-07
-2023,12,Belgian,C2,C3,C4,https://en.wikipedia.org/wiki/2023_Belgian_Grand_Prix,2026-11-07
-2023,13,Dutch,C1,C2,C3,https://en.wikipedia.org/wiki/2023_Dutch_Grand_Prix,2026-11-07
-2023,14,Italian,C3,C4,C5,https://en.wikipedia.org/wiki/2023_Italian_Grand_Prix,2026-11-07
-2023,15,Singapore,C3,C4,C5,https://en.wikipedia.org/wiki/2023_Singapore_Grand_Prix,2026-11-07
-2023,16,Japanese,C1,C2,C3,https://en.wikipedia.org/wiki/2023_Japanese_Grand_Prix,2026-11-07
-2023,17,Qatar,C1,C2,C3,https://en.wikipedia.org/wiki/2023_Qatar_Grand_Prix,2026-11-07
-2023,18,United States,C2,C3,C4,https://en.wikipedia.org/wiki/2023_United_States_Grand_Prix,2026-11-07
-2023,19,Mexico City,C3,C4,C5,https://en.wikipedia.org/wiki/2023_Mexico_City_Grand_Prix,2026-11-07
-2023,20,São Paulo,C2,C3,C4,https://en.wikipedia.org/wiki/2023_S%C3%A3o_Paulo_Grand_Prix,2026-11-07
-2023,21,Las Vegas,C3,C4,C5,https://en.wikipedia.org/wiki/2023_Las_Vegas_Grand_Prix,2026-11-07
-2023,22,Abu Dhabi,C3,C4,C5,https://en.wikipedia.org/wiki/2023_Abu_Dhabi_Grand_Prix,2026-11-07
-2024,1,Bahrain,C1,C2,C3,https://en.wikipedia.org/wiki/2024_Bahrain_Grand_Prix,2026-11-07
-2024,2,Saudi Arabian,C2,C3,C4,https://en.wikipedia.org/wiki/2024_Saudi_Arabian_Grand_Prix,2026-11-07
-2024,3,Australian,C3,C4,C5,https://en.wikipedia.org/wiki/2024_Australian_Grand_Prix,2026-11-07
-2024,4,Japanese,C1,C2,C3,https://en.wikipedia.org/wiki/2024_Japanese_Grand_Prix,2026-11-07
-2024,5,Chinese,C2,C3,C4,https://en.wikipedia.org/wiki/2024_Chinese_Grand_Prix,2026-11-07
-2024,6,Miami,C2,C3,C4,https://en.wikipedia.org/wiki/2024_Miami_Grand_Prix,2026-11-07
-2024,7,Emilia Romagna,C3,C4,C5,https://en.wikipedia.org/wiki/2024_Emilia-Romagna_Grand_Prix,2026-11-07
-2024,8,Monaco,C3,C4,C5,https://en.wikipedia.org/wiki/2024_Monaco_Grand_Prix,2026-11-07
-2024,9,Canadian,C3,C4,C5,https://en.wikipedia.org/wiki/2024_Canadian_Grand_Prix,2026-11-07
-2024,10,Spanish,C1,C2,C3,https://en.wikipedia.org/wiki/2024_Spanish_Grand_Prix,2026-11-07
-2024,11,Austrian,C3,C4,C5,https://en.wikipedia.org/wiki/2024_Austrian_Grand_Prix,2026-11-07
-2024,12,British,C1,C2,C3,https://en.wikipedia.org/wiki/2024_British_Grand_Prix,2026-11-07
-2024,13,Hungarian,C3,C4,C5,https://en.wikipedia.org/wiki/2024_Hungarian_Grand_Prix,2026-11-07
-2024,14,Belgian,C2,C3,C4,https://en.wikipedia.org/wiki/2024_Belgian_Grand_Prix,2026-11-07
-2024,15,Dutch,C1,C2,C3,https://en.wikipedia.org/wiki/2024_Dutch_Grand_Prix,2026-11-07
-2024,16,Italian,C3,C4,C5,https://en.wikipedia.org/wiki/2024_Italian_Grand_Prix,2026-11-07
-2024,17,Azerbaijan,C3,C4,C5,https://en.wikipedia.org/wiki/2024_Azerbaijan_Grand_Prix,2026-11-07
-2024,18,Singapore,C3,C4,C5,https://en.wikipedia.org/wiki/2024_Singapore_Grand_Prix,2026-11-07
-2024,19,United States,C2,C3,C4,https://en.wikipedia.org/wiki/2024_United_States_Grand_Prix,2026-11-07
-2024,20,Mexico City,C3,C4,C5,https://en.wikipedia.org/wiki/2024_Mexico_City_Grand_Prix,2026-11-07
-2024,21,São Paulo,C3,C4,C5,https://en.wikipedia.org/wiki/2024_S%C3%A3o_Paulo_Grand_Prix,2026-11-07
-2024,22,Las Vegas,C3,C4,C5,https://en.wikipedia.org/wiki/2024_Las_Vegas_Grand_Prix,2026-11-07
-2024,23,Qatar,C1,C2,C3,https://en.wikipedia.org/wiki/2024_Qatar_Grand_Prix,2026-11-07
-2024,24,Abu Dhabi,C3,C4,C5,https://en.wikipedia.org/wiki/2024_Abu_Dhabi_Grand_Prix,2026-11-07
+year,round,race,hard,medium,soft,source_url,retrieved,source
+2023,1,Bahrain,C1,C2,C3,https://en.wikipedia.org/wiki/2023_Bahrain_Grand_Prix,2026-11-07,wikipedia
+2023,2,Saudi Arabian,C2,C3,C4,https://en.wikipedia.org/wiki/2023_Saudi_Arabian_Grand_Prix,2026-11-07,wikipedia
+2023,3,Australian,C2,C3,C4,https://en.wikipedia.org/wiki/2023_Australian_Grand_Prix,2026-11-07,wikipedia
+2023,4,Azerbaijan,C3,C4,C5,https://en.wikipedia.org/wiki/2023_Azerbaijan_Grand_Prix,2026-11-07,wikipedia
+2023,5,Miami,C2,C3,C4,https://en.wikipedia.org/wiki/2023_Miami_Grand_Prix,2026-11-07,wikipedia
+2023,6,Monaco,C3,C4,C5,https://en.wikipedia.org/wiki/2023_Monaco_Grand_Prix,2026-11-07,wikipedia
+2023,7,Spanish,C1,C2,C3,https://en.wikipedia.org/wiki/2023_Spanish_Grand_Prix,2026-11-07,wikipedia
+2023,8,Canadian,C3,C4,C5,https://en.wikipedia.org/wiki/2023_Canadian_Grand_Prix,2026-11-07,wikipedia
+2023,9,Austrian,C3,C4,C5,https://en.wikipedia.org/wiki/2023_Austrian_Grand_Prix,2026-11-07,wikipedia
+2023,10,British,C1,C2,C3,https://en.wikipedia.org/wiki/2023_British_Grand_Prix,2026-11-07,wikipedia
+2023,11,Hungarian,C3,C4,C5,https://en.wikipedia.org/wiki/2023_Hungarian_Grand_Prix,2026-11-07,wikipedia
+2023,12,Belgian,C2,C3,C4,https://en.wikipedia.org/wiki/2023_Belgian_Grand_Prix,2026-11-07,wikipedia
+2023,13,Dutch,C1,C2,C3,https://press.pirelli.com/news-and-tyre-choices-for-zandvoort-and-monza/,2026-12-23,pirelli_preview
+2023,14,Italian,C3,C4,C5,https://press.pirelli.com/news-and-tyre-choices-for-zandvoort-and-monza/,2026-12-23,pirelli_preview
+2023,15,Singapore,C3,C4,C5,https://en.wikipedia.org/wiki/2023_Singapore_Grand_Prix,2026-11-07,wikipedia
+2023,16,Japanese,C1,C2,C3,https://press.pirelli.com/unchanged-nominations-for-singapore-japan-and-qatar--in-name-at-least/,2026-12-23,pirelli_preview
+2023,17,Qatar,C1,C2,C3,https://press.pirelli.com/unchanged-nominations-for-singapore-japan-and-qatar--in-name-at-least/,2026-12-23,pirelli_preview
+2023,18,United States,C2,C3,C4,https://en.wikipedia.org/wiki/2023_United_States_Grand_Prix,2026-11-07,wikipedia
+2023,19,Mexico City,C3,C4,C5,https://press.pirelli.com/more-strategies-possible-in-mexico-thanks-to-the-tyre-choices/,2026-12-23,pirelli_preview
+2023,20,São Paulo,C2,C3,C4,https://en.wikipedia.org/wiki/2023_S%C3%A3o_Paulo_Grand_Prix,2026-11-07,wikipedia
+2023,21,Las Vegas,C3,C4,C5,https://en.wikipedia.org/wiki/2023_Las_Vegas_Grand_Prix,2026-11-07,wikipedia
+2023,22,Abu Dhabi,C3,C4,C5,https://en.wikipedia.org/wiki/2023_Abu_Dhabi_Grand_Prix,2026-11-07,wikipedia
+2024,1,Bahrain,C1,C2,C3,https://en.wikipedia.org/wiki/2024_Bahrain_Grand_Prix,2026-11-07,wikipedia
+2024,2,Saudi Arabian,C2,C3,C4,https://en.wikipedia.org/wiki/2024_Saudi_Arabian_Grand_Prix,2026-11-07,wikipedia
+2024,3,Australian,C3,C4,C5,https://en.wikipedia.org/wiki/2024_Australian_Grand_Prix,2026-11-07,wikipedia
+2024,4,Japanese,C1,C2,C3,https://en.wikipedia.org/wiki/2024_Japanese_Grand_Prix,2026-11-07,wikipedia
+2024,5,Chinese,C2,C3,C4,https://en.wikipedia.org/wiki/2024_Chinese_Grand_Prix,2026-11-07,wikipedia
+2024,6,Miami,C2,C3,C4,https://en.wikipedia.org/wiki/2024_Miami_Grand_Prix,2026-11-07,wikipedia
+2024,7,Emilia Romagna,C3,C4,C5,https://en.wikipedia.org/wiki/2024_Emilia-Romagna_Grand_Prix,2026-11-07,wikipedia
+2024,8,Monaco,C3,C4,C5,https://en.wikipedia.org/wiki/2024_Monaco_Grand_Prix,2026-11-07,wikipedia
+2024,9,Canadian,C3,C4,C5,https://en.wikipedia.org/wiki/2024_Canadian_Grand_Prix,2026-11-07,wikipedia
+2024,10,Spanish,C1,C2,C3,https://en.wikipedia.org/wiki/2024_Spanish_Grand_Prix,2026-11-07,wikipedia
+2024,11,Austrian,C3,C4,C5,https://en.wikipedia.org/wiki/2024_Austrian_Grand_Prix,2026-11-07,wikipedia
+2024,12,British,C1,C2,C3,https://en.wikipedia.org/wiki/2024_British_Grand_Prix,2026-11-07,wikipedia
+2024,13,Hungarian,C3,C4,C5,https://press.pirelli.com/a-summer-classic-at-the-hungaroring/,2026-12-23,pirelli_preview
+2024,14,Belgian,C2,C3,C4,https://en.wikipedia.org/wiki/2024_Belgian_Grand_Prix,2026-11-07,wikipedia
+2024,15,Dutch,C1,C2,C3,https://en.wikipedia.org/wiki/2024_Dutch_Grand_Prix,2026-11-07,wikipedia
+2024,16,Italian,C3,C4,C5,https://press.pirelli.com/a-soft-september-for-pirelli-in-f1-compounds-confirmed-for-monza-baku-and-singapore/,2026-12-23,pirelli_preview
+2024,17,Azerbaijan,C3,C4,C5,https://press.pirelli.com/a-soft-september-for-pirelli-in-f1-compounds-confirmed-for-monza-baku-and-singapore/,2026-12-23,pirelli_preview
+2024,18,Singapore,C3,C4,C5,https://press.pirelli.com/a-soft-september-for-pirelli-in-f1-compounds-confirmed-for-monza-baku-and-singapore/,2026-12-23,pirelli_preview
+2024,19,United States,C2,C3,C4,https://en.wikipedia.org/wiki/2024_United_States_Grand_Prix,2026-11-07,wikipedia
+2024,20,Mexico City,C3,C4,C5,https://en.wikipedia.org/wiki/2024_Mexico_City_Grand_Prix,2026-11-07,wikipedia
+2024,21,São Paulo,C3,C4,C5,https://press.pirelli.com/a-difficult-puzzle-in-interlagos/,2026-12-23,pirelli_preview
+2024,22,Las Vegas,C3,C4,C5,https://en.wikipedia.org/wiki/2024_Las_Vegas_Grand_Prix,2026-11-07,wikipedia
+2024,23,Qatar,C1,C2,C3,https://en.wikipedia.org/wiki/2024_Qatar_Grand_Prix,2026-11-07,wikipedia
+2024,24,Abu Dhabi,C3,C4,C5,https://en.wikipedia.org/wiki/2024_Abu_Dhabi_Grand_Prix,2026-11-07,wikipedia
