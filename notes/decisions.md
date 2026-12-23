@@ -600,3 +600,12 @@ Full text in `notes/phase2_stage_c.md`; fixed now and not changed after the firs
 - **Sanity check:** still all 586 stops, and the 25% stop rule is based on all 586. Verdict
   shares and best shift are also reported for clear-air vs the rest, and for late (more than
   8 simulated laps before the stop) vs the rest.
+
+## 2026-12-23: Stage C undercut check result: FAIL
+
+- 71 scored pairs in 20 races. Brier 0.157 vs base rate 0.244 (pass: −0.087, 5.2 SE, 17/20)
+  and vs gap-only logistic 0.205. The second comparison fails: 95% upper +0.0127 against a
+  +0.0103 limit (13/20 races better).
+- Not shown to work on 71 pairs. Under section 5: no undercut or track-position answers, and
+  stop-lap answers only for clear-air stops (45 of 586), flagged.
+- Stopped before the sanity check. Waiting for Pranav; rule and sample unchanged.

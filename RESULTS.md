@@ -1106,3 +1106,45 @@ compound settings m = 1.2 and gap 0.10 s/lap) on the corrected training table. 3
 - Above 50% the variances are held at their 50% values (rule fixed before the run).
 - **By the rule, stage C stops here.** The undercut check, the sanity check on the 586 stops
   and the worked examples were not run. Nothing fixed or tuned.
+
+## Phase 2 stage C undercut check (2026-12-23): FAIL, not shown to work on 71 pairs
+
+**Setup:**
+- Plan cases on the corrected table (any car within 3s ahead at the start of A's in-lap; A
+  stops 1-10 laps before B; both stops green; success = A ahead at the end of B's out-lap).
+- Qatar 2023 excluded: 282 pairs in 28 races, 63.8% success.
+- Scored only where the cut (A's in-lap) is in the 25-50% answer range: 71 pairs in 20 races,
+  59.2% success.
+- Stage C simulator: base compounds, stage C draws, 1,000 runs, folds without the race.
+- Baselines leave one race out.
+- Rules committed before the run (89ddfee, 57264c5).
+
+| Brier, mean of 20 races | Value |
+|---|---|
+| Simulator | 0.1567 |
+| Base rate | 0.2438 |
+| Gap-only logistic | 0.2054 |
+
+- **Against the base rate:** diff −0.0871, SE 0.0167 (5.2 SE), better in 17/20 races: pass.
+- **Against the gap-only model:** diff −0.0487, SE 0.0294, better in 13/20 races. The 95%
+  upper bound is +0.0127 against a limit of +0.0103 (5% of 0.2054): **FAIL**.
+- **So the undercut simulation is not shown to work on 71 pairs.** It's better on average, but
+  20 races can't rule out it being more than 5% worse than the gap-only model.
+- Calibration (information):
+
+| Simulated P | Pairs | Mean P | Actual |
+|---|---|---|---|
+| ≤ 0.2 | 2 | 0.187 | 0.500 |
+| 0.2-0.4 | 15 | 0.352 | 0.133 |
+| 0.4-0.6 | 19 | 0.501 | 0.526 |
+| 0.6-0.8 | 22 | 0.697 | 0.773 |
+| > 0.8 | 13 | 0.864 | 0.923 |
+
+- **Information only, not scored** (cuts outside the range, never moved):
+  - 50-65%: 36 pairs, 61.1% success, mean P 0.515, Brier 0.218;
+  - before 25%: 175 pairs, 66.3% success, mean P 0.468, Brier 0.211.
+- **Consequence (rule in phase2_stage_c.md section 5):**
+  - no undercut or track-position answers;
+  - stop-lap answers only for clear-air stops (45 of 586), flagged;
+  - worked examples from those stops only.
+  - Stage C stopped before the sanity check, as instructed. Nothing changed or rerun.
