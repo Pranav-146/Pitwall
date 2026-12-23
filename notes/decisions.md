@@ -565,3 +565,11 @@ Full text in `notes/phase2_stage_c.md`; fixed now and not changed after the firs
   model fault: stop.
 - **Worked examples:** one per verdict class, the median best gain within the class (lower
   middle, ties by race then car).
+
+## 2026-12-23: Stage C recheck results
+
+- Recheck 1 (25% + 50%, stage C draws, base compounds): PASS (gaps 0.569/0.828/0.940).
+- Recheck 2: 37.5% PASS; **65% FAIL** (gap coverage 0.519/0.728/0.889; limits at 80% and 95%
+  missed).
+- By the rule above, stage C stopped: no undercut check, sanity check or examples run.
+  Waiting for Pranav's decision; nothing fixed.

@@ -1080,3 +1080,29 @@ this correction, so it describes the tyre model fitted on the uncorrected table.
   `notes/phase2_stage_a2_fix.md`, `notes/phase2_stage_b_fix_result.md`.
 - The stage B first version (`notes/phase2_stage_b_result.md`) and its passing gate stay on
   the original table and are not rerun; that version isn't used any more.
+
+## Phase 2 stage C rechecks (2026-12-23): recheck 1 PASS, recheck 2 FAIL at the 65% cut, stage C stopped
+
+**Setup:** stage C's simulator (lap noise per car by lap, pit residuals by stop number, base
+compound settings m = 1.2 and gap 0.10 s/lap) on the corrected training table. 31 dry races,
+1,000 runs, LORO. Recheck rule from decisions.md (50% gap coverage 0.42-0.60, set after seeing
+0.581; every other limit and both score rules unchanged). Rules committed before the runs
+(89ddfee, 8f1d372). Report: `notes/phase2_stage_c_result.md`.
+
+| Recheck | Positions 50/80/95 | Gaps 50/80/95 | RPS sim / A2 / A2 + err | CRPS sim / A2 / A2 + err | Result |
+|---|---|---|---|---|---|
+| 1: cuts 25% + 50% | 0.538/0.827/0.971 | 0.569/0.828/0.940 | 0.0688 / 0.0981 / 0.0744 | 9.23 / 12.52 / 9.70 | pass |
+| 2: cut 37.5% | 0.557/0.814/0.950 | 0.549/0.828/0.944 | 0.0652 / 0.0881 / 0.0676 | 8.76 / 11.97 / 9.15 | pass |
+| 2: cut 65% | 0.504/0.796/0.945 | 0.519/**0.728**/**0.889** | 0.0507 / 0.0703 / 0.0553 | 7.56 / 10.05 / 7.87 | **FAIL** |
+
+- At 65%, the gap intervals are too narrow at 80% (0.728, limit 0.74-0.86) and 95% (0.889,
+  limit 0.91-0.99). Clustered SEs 0.047 and 0.029. Every score rule passes at every cut.
+- The misses are mostly on one side: 7.2% of actual gaps fall below the simulated 2.5%
+  quantile, against 3.7% above. That's the known upward gap shift, which weighs more with
+  fewer laps left.
+  - 80% gap coverage falls with the cut: 0.843 / 0.828 / 0.812 / 0.728 at 25 / 37.5 / 50 / 65%.
+  - Four races account for much of it: Bahrain 2023, Austria 2024, Japan 2024 and Monaco 2024.
+    Without them, 0.779/0.937. That's a diagnostic only, not a rule.
+- Above 50% the variances are held at their 50% values (rule fixed before the run).
+- **By the rule, stage C stops here.** The undercut check, the sanity check on the 586 stops
+  and the worked examples were not run. Nothing fixed or tuned.
