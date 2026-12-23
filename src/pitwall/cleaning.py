@@ -60,6 +60,20 @@ def neutralised_periods(
     return periods
 
 
+def red_flag_periods(race_control: pd.DataFrame) -> list[tuple[pd.Timestamp, pd.Timestamp]]:
+    """Time spans under a red flag, each ending when the session restarts."""
+    periods, opened = [], None
+    for row in race_control.sort_values("date", kind="stable").itertuples():
+        if row.flag == "RED" and opened is None:
+            opened = row.date
+        elif opened is not None and row.message == "SESSION STARTED":
+            periods.append((opened, row.date))
+            opened = None
+    if opened is not None:  # the race ended under the red flag
+        periods.append((opened, race_control["date"].max()))
+    return periods
+
+
 def _during(times: pd.Series, start: pd.Series, end: pd.Series) -> pd.Series:
     """True for laps whose [start, end) contains at least one of the given times."""
     ordered = times.sort_values().to_numpy()

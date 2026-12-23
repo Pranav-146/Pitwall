@@ -1,6 +1,12 @@
 import pandas as pd
 
-from pitwall.cleaning import FLAG_COLUMNS, INFO_COLUMNS, flag_laps, neutralised_periods
+from pitwall.cleaning import (
+    FLAG_COLUMNS,
+    INFO_COLUMNS,
+    flag_laps,
+    neutralised_periods,
+    red_flag_periods,
+)
 
 T0 = pd.Timestamp("2024-03-09T17:00:00+00:00")
 
@@ -78,6 +84,16 @@ def test_sc_into_red_flag_is_one_period():
         (at(600), "SAFETY CAR IN THIS LAP", None, None),
     )
     assert neutralised_periods(race_control, at(900)) == [(at(100), at(300)), (at(500), at(600))]
+
+
+def test_red_flag_periods_ignore_safety_cars():
+    race_control = messages(
+        (at(50), "SAFETY CAR DEPLOYED", None, None),
+        (at(100), "RED FLAG", "RED", None),
+        (at(300), "SESSION STARTED", None, None),
+        (at(800), "RED FLAG", "RED", None),
+    )
+    assert red_flag_periods(race_control) == [(at(100), at(300)), (at(800), at(800))]
 
 
 def test_lap_1_is_not_an_outlap():
