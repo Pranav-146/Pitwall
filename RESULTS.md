@@ -614,3 +614,47 @@ uncertainty in the SE itself. Use these.
 
 Only stop step vs flat and absolute 50% vs naive + fuel exclude zero. The model doesn't beat
 average slope on pre-race degradation (0.663 vs 0.653, better in 3 of 8 races).
+
+## 2026-12-23: Phase 2 stage A, deterministic replay (hindsight mode): FAIL
+
+Setup: rules fixed in `notes/decisions.md` before this run (commit ff63274). 31 dry training
+races, cuts at 25% and 50%, each race the mean of its two cuts. Hindsight mode: actual stops,
+compounds, tyre ages and SC/VSC/red timeline; lap times, pit loss and neutralised laps
+predicted. Tyre model fitted on the other 34 training races, components on the other 30 dry
+races. Script `scripts/phase2_stage_a.py`, full per-race table in `notes/phase2_stage_a.md`.
+Position error over classified finishers running at the cut; gap error in seconds over
+lead-lap finishers. Differences paired by race; negative = replay better.
+
+| Metric | Replay | Pace-only | Diff (SE), median, better | Carry-forward | Diff (SE), median, better |
+|---|---|---|---|---|---|
+| Position MAE | 1.53 | 1.66 | -0.131 (0.070), -0.133, 22/31 **fail** | 1.92 | -0.388 (0.115), -0.389, 24/31 pass |
+| Finish gap MAE (s) | 14.96 | 14.83 | +0.13 (1.05), -0.16, 16/31 **fail** | 23.14 | -8.18 (3.09), -11.27, 26/31 pass |
+| Gap MAE at 75% (diagnostic) | 9.65 | 10.06 | -0.41 (0.32), 19/31 | 21.36 | -11.71 (2.11), 28/31 |
+| Spearman (diagnostic) | 0.892 | 0.880 | +0.013 (0.007), 23/31 | 0.845 | +0.047 (0.015), 24/31 |
+
+The replay beats carry-forward clearly but doesn't beat pace-only by the rule: on position it
+is 1.9 SE better (22 of 31 races); on finish gap it is level.
+
+Fitted components (all 31 dry races, for reference): neutralised-lap pace 1.46× green under
+SC, 1.16× under VSC, 1.03× on the restart lap; green pit loss 18-30s by track (pooled 23.1s);
+stop under SC 12.2s, under VSC 23.9s; SC train spacing 0.45s.
+
+**Why the worst races miss:**
+- **Monaco 2024 (replay gap error 59s vs pace-only 31s):** the in-race wear update estimates a
+  *negative* wear slope from the early laps (g = -0.11 s/lap at the 25% cut, -0.08 at 50%). The
+  within-stint update absorbs fuel burn, and early Monaco laps got faster. Carried forward as
+  tyre wear, it makes Leclerc's 78-lap set 5s a lap faster than reality by the end. Hamilton
+  and Verstappen lose that false benefit when their stop resets tyre age, so they are predicted
+  about 3.5s a lap slower after it (+186s and +178s). Elsewhere g stays within -0.03 to +0.03.
+  The quadratic wear curve also peaks near age 55 and falls beyond it, where training data
+  are thin (99th percentile of age 42-50), which adds to Monaco's error.
+- **Bahrain 2023 (50s, pace-only 48s), Hungary 2024 (26s), Spain 2023:** traffic in the driver
+  offsets. Gasly, Tsunoda, Albon and Bottas lapped 2.5s slower before the 25% cut than after it,
+  while Verstappen in clean air was only 0.7s slower. Offsets from laps before the cut assume
+  the midfield stays stuck, which costs about 2s a lap over the rest of the race. Both models
+  share it; this is stage A2's (traffic) problem.
+- **Singapore 2023, Austria 2024:** incidents and penalties (out of scope), e.g. Verstappen's
+  Austria 2024 collision damage: actual slower than predicted.
+
+Diagnostic only, not a rule change: without Monaco 2024 the position comparison would pass
+(-0.173 ± 0.058, 22/30), and finish gap would still fail (-0.79 ± 0.53, 16/30).

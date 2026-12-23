@@ -262,3 +262,6 @@ assumption).
 - If it fails: one logged fix attempt on training races, then keep the simpler version, state
   the limitation, and move on.
 - Development before these rules: one race (Spain 2023) was replayed to check the mechanics.
+- **Stage A result (2026-12-23): FAIL.** Beats carry-forward; against pace-only, position
+  -0.131 ± 0.070 (22/31) and finish gap +0.13 ± 1.05 (16/31). Details in RESULTS.md. The one
+  allowed fix attempt has not been made yet; it is proposed for review first.
