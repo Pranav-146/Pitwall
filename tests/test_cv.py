@@ -45,3 +45,20 @@ def test_every_result_row_names_its_race_and_setting():
     assert set(result["RaceId"]) == {1, 2, 3, 4}
     assert set(result["Cut"]) == {"all", "0.25", "0.5"}
     assert {"degradation", "step", "absolute"} <= set(result["Metric"])
+
+
+def test_inrace_shortcut_matches_direct_computation():
+    from pitwall import evaluation as ev
+
+    table = races(noise=0.3)
+    train, held = table[table["RaceId"] != 2], table[table["RaceId"] == 2]
+    rows = pd.DataFrame(cv.fold(train, held, [cv.Spec("flat", Flat)], set()))
+    got = rows.query("Metric == 'degradation' and Mode == 'in' and Cut == 0.5 and Shrink == 0 and SameLap == False")
+
+    curve = pd.Series(0.0, index=held.index)
+    before = ev.cut_lap(50, 0.5)
+    g, _ = ev.inrace_slope(held, curve, before, 0.0)
+    frame = ev.degradation_frame(held, 0.5)
+    direct = ev.predicted_delta(held, frame, curve + g * held["TyreLife"]) - frame["Delta"]
+    assert got["SumAbs"].sum() == pytest.approx(direct.abs().sum())
+    assert got["Laps"].sum() == len(direct)

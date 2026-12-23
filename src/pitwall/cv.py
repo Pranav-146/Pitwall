@@ -18,8 +18,8 @@ import pandas as pd
 from pitwall import evaluation as ev
 from pitwall.models import absolute_predictions, driver_priors
 
-SHRINKS = (0.0, 30.0, 100.0, 300.0, 1000.0, 3000.0, float("inf"))
-ABS_SHRINKS = (100.0, 1000.0, float("inf"))
+SHRINKS = (0.0, 100.0, 300.0, 1000.0, 3000.0, 10000.0, 30000.0, 100000.0, float("inf"))
+ABS_SHRINKS = (1000.0, 10000.0, float("inf"))
 PRIOR_LAPS = (0.0, 10.0, 30.0)
 NAIVE_LAPS = 5
 WET_PRIOR_SHARE = 0.5  # races with more inter/wet laps than this never feed driver priors
@@ -40,11 +40,16 @@ def _record(out, base, frame_or_index, errors, compounds):
         out.append({**base, "Compound": compound, "SumAbs": group["Abs"].sum(), "Laps": len(group)})
 
 
-def naive_absolute(laps: pd.DataFrame, before: int) -> pd.Series:
-    """Each driver's median of their last 5 usable laps before the cut."""
+def naive_absolute(laps: pd.DataFrame, before: int, fuel: bool = False) -> pd.Series:
+    """Each driver's median of their last 5 usable laps before the cut. With `fuel`, later laps
+    are made faster at the fixed FUEL_EFFECT_SECONDS per race, from the mean lap of those 5."""
     inputs = laps[ev.usable(laps) & (laps["LapNumber"] < before)].sort_values("LapNumber")
-    median = inputs.groupby("Driver")["LapTimeSeconds"].apply(lambda t: t.tail(NAIVE_LAPS).median())
-    return laps["Driver"].map(median)
+    recent = inputs.groupby("Driver").tail(NAIVE_LAPS)
+    median = laps["Driver"].map(recent.groupby("Driver")["LapTimeSeconds"].median())
+    if not fuel:
+        return median
+    since = laps["LapNumber"] - laps["Driver"].map(recent.groupby("Driver")["LapNumber"].mean())
+    return median - ev.FUEL_EFFECT_SECONDS / laps["TotalLaps"] * since
 
 
 def fold(train: pd.DataFrame, held: pd.DataFrame, specs: list[Spec], skip_prior: set[int]) -> list[dict]:
@@ -65,8 +70,14 @@ def fold(train: pd.DataFrame, held: pd.DataFrame, specs: list[Spec], skip_prior:
         naive = naive_absolute(held, before).loc[rows.index]
         rows = rows[naive.notna()]
         abs_rows[c] = rows
-        base = {"RaceId": race, "Metric": "absolute", "Model": "naive", "Mode": "in", "Cut": c}
-        _record(out, base, rows.index, naive.loc[rows.index] - rows["LapTimeSeconds"], rows["Compound"])
+        for name, fuel in (("naive", False), ("naive_fuel", True)):
+            pred = naive_absolute(held, before, fuel).loc[rows.index]
+            base = {"RaceId": race, "Metric": "absolute", "Model": name, "Mode": "in", "Cut": c}
+            _record(out, base, rows.index, pred - rows["LapTimeSeconds"], rows["Compound"])
+    # Both corrections below are linear in the in-race slope g, so g's effect is g times these.
+    age = held["TyreLife"].astype(float)
+    deg_age = {c: ev.predicted_delta(held, deg_cut[c], age) for c in ev.CUTS}
+    step_age = ev.stop_steps(windows, age)["Step"] if has_stops else None
 
     fitted = {}
     for spec in specs:
@@ -93,6 +104,7 @@ def fold(train: pd.DataFrame, held: pd.DataFrame, specs: list[Spec], skip_prior:
         for c, before in cuts.items():
             frame = deg_cut[c]
             pre = ev.predicted_delta(held, frame, curve) - frame["Delta"]
+            step_pre = step_err if has_stops else None
             _record(out, {**tag, "Metric": "degradation", "Mode": "pre", "Cut": c}, None, pre, frame["Compound"])
             if has_stops:
                 first_old = windows[windows["Side"] == "old"].groupby("StopId")["LapNumber"].min()
@@ -103,16 +115,14 @@ def fold(train: pd.DataFrame, held: pd.DataFrame, specs: list[Spec], skip_prior:
                 g0, s = ev.inrace_slope(held, curve, before, 0.0, same_lap)
                 for k in SHRINKS:
                     g = 0.0 if np.isinf(k) or s == 0 else g0 * s / (s + k)
-                    shifted = curve + g * held["TyreLife"]
                     mode = {"Mode": "in", "Cut": c, "Shrink": k, "SameLap": same_lap}
-                    e = ev.predicted_delta(held, frame, shifted) - frame["Delta"]
+                    e = pre + g * deg_age[c]
                     _record(out, {**tag, "Metric": "degradation", **mode}, None, e, frame["Compound"])
                     if has_stops:
-                        st = ev.stop_steps(windows, wear + g * held["TyreLife"])["Step"] - (
-                            actual_steps["Step"] + actual_steps["FuelCorrection"]
-                        )
+                        st = step_pre + g * step_age
                         _record(out, {**tag, "Metric": "step", **mode}, None, st.loc[late], step_kind.loc[late])
                     if spec.absolute and not same_lap and k in ABS_SHRINKS:
+                        shifted = curve + g * age
                         rows = abs_rows[c]
                         for n0 in PRIOR_LAPS:
                             pred = absolute_predictions(held, shifted, before, priors, n0).loc[rows.index]

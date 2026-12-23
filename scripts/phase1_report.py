@@ -24,7 +24,7 @@ def fuel_note(model: str) -> str:
     if model.startswith("linear"):
         return Linear.FUEL
     return {"flat": Flat.FUEL, "fuel_only": FuelOnly.FUEL, "avg_slope": AverageSlope.FUEL,
-            "naive": "driver's recent laps"}[model]
+            "naive": "driver's recent laps", "naive_fuel": "recent laps + fixed fuel"}[model]
 
 
 def races(result: pd.DataFrame, **filters) -> pd.DataFrame:
@@ -132,7 +132,8 @@ def main() -> None:
     # 3. Stop steps.
     steps = races(full, Metric="step", Mode="pre", Cut="all")
     lines += ["## Stop step error, pre-race, all stops", "",
-              "Actual step fuel-corrected at 3s per race; predicted steps are fuel-free.", "",
+              "Actual step fuel-corrected at 3s per race; predicted steps are fuel-free. "
+              "In step tables, Laps counts stops.", "",
               fmt(describe(steps, ["Model"]).sort_values("Race MAE")), "",
               fmt(paired(steps, "flat", ["Model"]).sort_values("vs flat")), ""]
     by_kind = cv.per_race(full, by=["Compound"])
@@ -149,7 +150,8 @@ def main() -> None:
               "Conditional on the actual stops and compounds after the cut.", "",
               "Settings picked:", "", fmt(achoice), "",
               fmt(describe(asel, ["Cut", "Model"])), "",
-              fmt(paired(asel, "naive", ["Cut", "Model"])), ""]
+              "Paired against the naive baseline with a fixed fuel trend:", "",
+              fmt(paired(asel, "naive_fuel", ["Cut", "Model"])), ""]
 
     # 5. Breakdowns for the linear pick and the baselines.
     linear_pick = describe(inr[inr["Model"].str.startswith("linear")], ["Model"])["Race MAE"].idxmin()
