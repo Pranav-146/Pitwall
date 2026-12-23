@@ -315,3 +315,69 @@ never lap level. Lap counts are laps not on inter/wet tyres, before any other fl
 
 All 8 test tracks also appear in the 2023 training races, so the test score measures a new race
 at a known track, not a new track.
+
+## 2026-12-23: Phase 1 CV, baselines and linear model
+
+Setup: leave-one-race-out over the 35 training races (`scripts/phase1_cv.py`, summary by
+`scripts/phase1_report.py`, full tables in `notes/phase1_cv_linear.md`). Test races not used.
+Inputs use the trailing slow-lap flag; scoring uses all flags. Rain-reported laps are never
+scored. Settings are picked on CV by mean per-race MAE, so the best CV numbers below are
+slightly optimistic (best of 12 linear variants). MAE in seconds, ± one SE over races.
+
+Reproduction of the quick check (centred-flag baselines, fuel left in): flat 0.803, global
+slope 0.836, median per-race slope 0.820; second half: flat 0.847, median slope 0.870, own
+first-half slope 0.694. Matches Pranav's numbers to within 0.001.
+
+**Degradation error** (lap time minus the stint's first 3 usable laps; pre-race = only those
+laps known; in-race = laps before the cut also known, wear slope updated with shrinkage):
+
+| Model | Fuel in prediction | Pre-race, all laps | In-race, cut 25% | In-race, cut 50% |
+|---|---|---|---|---|
+| flat | none | 0.929 ± 0.162 | 0.808 | 0.766 |
+| fuel-only | fixed 3s/race | 0.988 ± 0.124 | 0.905 | 0.729 |
+| one average slope | fuel + wear as one slope | 0.958 ± 0.140 | 0.860 | 0.728 |
+| linear, best pre-race (q=0, rain=1, track=1.0) | fitted trend, wear separate | 0.876 ± 0.151 | 0.792 | 0.753 |
+
+- Pre-race, linear vs flat, paired: -0.053 ± 0.032 (19 of 35 races better). Not convincing.
+- The in-race update is what helps: flat goes from 0.954 to 0.808 at the 25% cut and 0.958
+  to 0.766 at 50%. Best shrink 10,000 (unshrunk is far worse at 25%: 2.01). The same-lap
+  variant never beats the within-stint update.
+- In-race, linear vs flat, paired: at best -0.020 ± 0.019. No real gain once the race's own
+  laps are used.
+- Linear only helps at known tracks (0.693 vs flat 0.720, 22 races); at the 13 new-track
+  races it is no better than flat or one average slope.
+
+**Stop step** (pace change across a stop, actual fuel-corrected at 3s/race, 889 stops in 33
+races; 2 races have no stop with full windows):
+
+| Model | Step MAE |
+|---|---|
+| flat (no change) | 1.118 ± 0.071 |
+| one average slope (wear only) | 0.970 ± 0.065 |
+| linear (q=1, rain=1, track=0.5) | 0.660 ± 0.060 |
+
+Linear vs one average slope, paired: -0.310 ± 0.052 (26 of 33 races better). The C-number
+offsets and per-compound wear are where the linear model earns its place.
+
+**Absolute lap time after the cut**, conditional on the actual stops and compounds after it
+(23,677 laps at 25%, 15,784 at 50%, 34 races):
+
+| Model | Cut 25% | Cut 50% |
+|---|---|---|
+| naive (driver's last 5 laps) | 1.450 | 1.125 |
+| naive + fixed fuel trend | 0.771 | 0.701 |
+| linear (q=0, rain=0, track=1.0) | 0.734 | 0.602 |
+
+Linear vs naive + fuel, paired: -0.037 ± 0.056 at 25% (not significant), -0.100 ± 0.038 at
+50%. Most of the gap to the plain naive baseline is the fuel trend. Driver priors never help
+at these cuts: CV picks prior weight 0.
+
+**Other checks**
+- Rain-reported training laps: including them is slightly better, -0.022 ± 0.015 pre-race
+  and -0.006 ± 0.004 in-race. Same sign throughout, about 1.5 SE.
+- Wet-tyre races: training without the 4 changes the 31 dry races' scores by under 0.005.
+  The 4 races are just harder to score (in-race 0.77 with them, 0.62 without).
+- Fitted fuel + track evolution: 3.75s over a race (physics alone about 3s).
+- Wear curves for C1-C4 are smooth and concave, about +0.75s at age 10 and +1.4s at age 20.
+  C5 has only 191 usable laps; its curve (+0.37s fresh, +3.7s at age 30) is noise and
+  extrapolates past its 95th-percentile age of 22.
