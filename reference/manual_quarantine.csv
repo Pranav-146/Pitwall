@@ -1,0 +1,3 @@
+year,round,race,reason,evidence
+2023,3,Australian,"Red-flag tyre changes can't be placed on a lap: all 16 green-flag stops sit one lap after their stint end, but 8 of the 49 stops made under the 4 red flags sit on it, so for red-flag stops the lap convention is unknown. Lap 1 timestamps also run past the third red flag.","scripts/red_flag_stops.py 2023 3; notes/data.md"
+2023,8,Canadian,"Tsunoda's stints break on laps 1 and 3, but his stops are on laps 1 (23.6s) and 34. The lap 34 stop has no stint change, so his tyres from lap 3 to 70 can't be assigned.","OpenF1 pit and Jolpica both list laps 1 and 34; notes/data.md"
