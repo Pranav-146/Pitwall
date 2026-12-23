@@ -213,7 +213,7 @@ def dry_run() -> None:
     print("\n".join(lines))
 
 
-def test_report(result: pd.DataFrame, test: pd.DataFrame) -> str:
+def final_report(result: pd.DataFrame, test: pd.DataFrame) -> str:
     return "\n".join([
         "# Phase 1 test result (one run)", "",
         "Final model fitted on the 35 training races only, scored once on the 8 test races. " + CAVEAT,
@@ -238,7 +238,7 @@ def main() -> None:
         test, result = load_lap_table("test"), pd.read_parquet(TEST_OUT)
     else:
         raise SystemExit(__doc__)
-    text = test_report(result, test)
+    text = final_report(result, test)
     REPORT.write_text(text, encoding="utf-8")
     print(text)
 
