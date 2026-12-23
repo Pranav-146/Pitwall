@@ -160,10 +160,32 @@ def _plan(laps: pd.DataFrame, cut: int, cars: list[int]) -> pd.DataFrame:
     return pd.concat(frames, ignore_index=True)
 
 
-def lap_predictions(laps: pd.DataFrame, cut: int, model: Linear, pace: str = "model") -> pd.Series:
+def monotone_wear(model: Linear, laps: pd.DataFrame, g: float) -> pd.Series:
+    """The model's wear plus g * age, made non-decreasing in tyre age: at each age, the running
+    maximum of that wear over ages 0..age. Fuel trend not included."""
+    keys = ["RaceId", "Track", "Compound", "CNumber"]
+    combos = laps[keys].drop_duplicates()
+    top = int(laps["TyreLife"].max())
+    ages = np.arange(0, top + 1)
+    out = pd.Series(np.nan, index=laps.index)
+    for combo in combos.itertuples(index=False):
+        grid = pd.DataFrame({k: [v] * len(ages) for k, v in zip(keys, combo)}).assign(TyreLife=ages)
+        wear = (model.wear(grid) + g * ages).to_numpy()
+        lookup = pd.Series(np.maximum.accumulate(wear), index=ages)
+        rows = np.ones(len(laps), dtype=bool)
+        for k, v in zip(keys, combo):
+            rows &= (laps[k].isna() & pd.isna(v)).to_numpy() | (laps[k] == v).to_numpy()
+        out[rows] = laps.loc[rows, "TyreLife"].map(lookup).to_numpy()
+    return out
+
+
+def lap_predictions(laps: pd.DataFrame, cut: int, model: Linear, pace: str = "model",
+                    monotone: bool = False) -> pd.Series:
     """Green-flag lap time for every row of `laps` (whose rows from the cut on hold PLAN_COLUMNS
     only). pace="model": Phase 1 curve with the in-race wear update and offsets from laps before
-    the cut. pace="median": each driver's median usable lap before the cut."""
+    the cut; with `monotone`, total wear (after the update) never falls as tyre age rises, and
+    the offsets are fitted against that curve. pace="median": each driver's median usable lap
+    before the cut."""
     before = laps[ev.usable(laps) & (laps["LapNumber"] < cut)]
     if pace == "median":
         med = before.groupby("Driver")["LapTimeSeconds"].median()
@@ -172,13 +194,16 @@ def lap_predictions(laps: pd.DataFrame, cut: int, model: Linear, pace: str = "mo
     g0, s = ev.inrace_slope(laps, curve, cut, 0.0, False)
     g = 0.0 if s == 0 else g0 * s / (s + SHRINK)
     shifted = curve + g * laps["TyreLife"].astype(float)
+    if monotone:
+        fuel = model.fuel_seconds * laps["LapNumber"] / laps["TotalLaps"]
+        shifted = monotone_wear(model, laps, g) - fuel
     priors = pd.DataFrame({"Driver": pd.Series(dtype=object), "Prior": pd.Series(dtype=float)})
     pred = absolute_predictions(laps, shifted, cut, priors, 0.0)
     return pred.fillna(shifted + (pred - shifted).median())
 
 
 def replay(laps: pd.DataFrame, cut: int, model: Linear | None, comps: Components, timeline: pd.Series,
-           pace: str = "model") -> pd.DataFrame:
+           pace: str = "model", monotone: bool = False) -> pd.DataFrame:
     """Predicted end time (seconds on the race clock) of every lap from the cut for each car
     running at the cut. Ends at the lap before the first red flag after the cut."""
     laps = laps.sort_values(["DriverNumber", "LapNumber"])
@@ -189,7 +214,7 @@ def replay(laps: pd.DataFrame, cut: int, model: Linear | None, comps: Components
 
     known = laps[laps["LapNumber"] < cut]
     frame = pd.concat([known, _plan(laps, cut, cars)], ignore_index=True)
-    green = lap_predictions(frame, cut, model, pace)
+    green = lap_predictions(frame, cut, model, pace, monotone)
     future = frame[frame["LapNumber"] >= cut].assign(Green=green)
     red = [l for l in timeline.index[timeline == "RED"] if l >= cut]
     last = (min(red) - 1) if red else int(laps["TotalLaps"].iloc[0])

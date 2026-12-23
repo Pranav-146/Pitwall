@@ -265,3 +265,20 @@ assumption).
 - **Stage A result (2026-12-23): FAIL.** Beats carry-forward; against pace-only, position
   -0.131 ± 0.070 (22/31) and finish gap +0.13 ± 1.05 (16/31). Details in RESULTS.md. The one
   allowed fix attempt has not been made yet; it is proposed for review first.
+
+## 2026-12-23: Stage A fix attempt (the one allowed), fixed before scoring
+
+- **Fix:** in the simulator, the tyre model's wear (without the fuel trend) plus the in-race
+  update g × age is made non-decreasing in tyre age: at each age, the running maximum of that
+  wear over ages 0..age (`replay.monotone_wear`). g itself is not clamped (it is negative in
+  34 of 62 race-cuts, and a small negative g only lowers the wear estimate). This covers
+  Monaco's negative slope and the quadratic turning down at high age. The constraint changes
+  laps after the cut in 16 of 62 race-cuts (the review counted 15).
+- The constrained curve is also used for the driver offsets. The Phase 1 model and its
+  reported scores are unchanged.
+- Run once (`scripts/phase2_stage_a.py --fix`), same 31 races, same rule, same components (the
+  VSC pit-loss question is handled separately and not mixed in). No other variants scored.
+- **Clarification of "keep the simpler version" (made after seeing the first stage A result):**
+  if the fix still fails, the simulator keeps the constrained tyre model rather than
+  pace-only, because pace-only has no tyre wear and can't compare strategies. The failure is
+  stated in RESULTS.md and README, with the metrics on which it fails.

@@ -5,7 +5,8 @@ notes/decisions.md before the first scored run.
 For each replayed race, the tyre model is fitted on the other 34 training races and the
 components (pit loss, neutralised-lap pace, SC spacing) on the other 30 dry training races.
 Writes notes/phase2_stage_a.md and data/processed/phase2_stage_a.parquet. --report rebuilds
-the report from the saved results.
+the report from the saved results. --fix runs the one fix attempt (total wear non-decreasing
+in tyre age, `monotone=True`) and writes the *_fix outputs instead.
 """
 
 import sys
@@ -26,9 +27,11 @@ from pitwall.models import Linear  # noqa: E402
 from pitwall.openf1 import load_results  # noqa: E402
 
 warnings.filterwarnings("ignore", category=pd.errors.PerformanceWarning)
-OUT = REPO_ROOT / "data" / "processed" / "phase2_stage_a.parquet"
-CARS_OUT = REPO_ROOT / "data" / "processed" / "phase2_stage_a_cars.parquet"
-REPORT = REPO_ROOT / "notes" / "phase2_stage_a.md"
+FIX = "--fix" in sys.argv
+SUFFIX = "_fix" if FIX else ""
+OUT = REPO_ROOT / "data" / "processed" / f"phase2_stage_a{SUFFIX}.parquet"
+CARS_OUT = REPO_ROOT / "data" / "processed" / f"phase2_stage_a{SUFFIX}_cars.parquet"
+REPORT = REPO_ROOT / "notes" / f"phase2_stage_a{SUFFIX}.md"
 MODELS = ["replay", "pace-only", "carry-forward"]
 RULE_METRICS = ["PosMAE", "GapMAE"]
 
@@ -48,7 +51,7 @@ def run(table: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
             cut = ev.cut_lap(int(held["TotalLaps"].iloc[0]), frac)
             actual = rp.actual_state(held, results, cut, tl)
             preds = {
-                "replay": rp.replay(held, cut, model, comps, tl),
+                "replay": rp.replay(held, cut, model, comps, tl, monotone=FIX),
                 "pace-only": rp.replay(held, cut, None, comps, tl, pace="median"),
                 "carry-forward": rp.carry_forward(held, cut, tl),
             }
@@ -74,7 +77,7 @@ def per_race(result: pd.DataFrame, metric: str) -> pd.DataFrame:
 
 
 def report(result: pd.DataFrame, cars: pd.DataFrame) -> str:
-    lines = ["# Phase 2 stage A: deterministic replay (hindsight mode)", "",
+    lines = [f"# Phase 2 stage A{' fix attempt: total wear non-decreasing in tyre age' if FIX else ''}: deterministic replay (hindsight mode)", "",
              "Dry training races, cuts at 25% and 50% distance, each race the mean of its two cuts. "
              "Hindsight mode: actual stops, compounds, tyre ages and SC/VSC/red timeline; everything "
              "else predicted. Tyre model fitted without the race (other 34 training races), "

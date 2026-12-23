@@ -115,3 +115,22 @@ def test_typed_periods_and_lap_status():
     assert status.loc[6] == "RESTART"
     assert list(status.loc[11:17]) == ["RED"] * 7  # the VSC at 900s became a red, until 1500s
     assert (status[status.index.isin([7, 8, 9, 10, 18, 19, 20])] == "GREEN").all()
+
+
+@pytest.mark.parametrize("g", [-0.2, -0.01, 0.0, 0.05])
+def test_monotone_wear_never_falls_with_age(setup, g):
+    model, held, _, _ = setup
+    laps = held.copy()
+    laps["TyreLife"] = (laps["LapNumber"] * 2) % 90  # ages well past the curve's peak
+    wear = rp.monotone_wear(model, laps, g)
+    by_age = pd.DataFrame({"Age": laps["TyreLife"], "Wear": wear}).groupby("Age")["Wear"].first().sort_index()
+    assert (by_age.diff().dropna() >= -1e-12).all()
+    raw = model.wear(laps) + g * laps["TyreLife"]
+    assert (wear >= raw - 1e-12).all()  # a running maximum never lowers wear
+
+
+def test_monotone_replay_passes_the_garbage_test(setup):
+    model, held, timeline, comps = setup
+    clean = rp.replay(held, 20, model, comps, timeline, monotone=True)
+    noisy = rp.replay(garbage(held, 20, np.random.default_rng(1)), 20, model, comps, timeline, monotone=True)
+    pd.testing.assert_frame_equal(clean, noisy)
