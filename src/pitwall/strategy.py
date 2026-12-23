@@ -150,13 +150,31 @@ def stop_cut(total: int, in_lap: int, cut_range: tuple[float, float] | None = No
 
 
 def clear_air(laps: pd.DataFrame, car: int, opts: list[int]) -> bool:
-    """Section 5's fallback: no car within CLEAR_AIR seconds ahead or behind `car` at the start
-    of any lap from the first to the last option (actual lap starts, cars on the same lap)."""
+    """Section 5's fallback: no car on the same lap within CLEAR_AIR seconds ahead or behind
+    `car` at the start of any lap from the first to the last option (actual lap starts). Cars a
+    lap up or down are not checked here (see `lapped_near`)."""
     rows = laps[laps["LapNumber"].between(min(opts), max(opts)) & laps["LapStart"].notna()]
     own = rows[rows["DriverNumber"] == car].set_index("LapNumber")["LapStart"]
     other = rows[rows["DriverNumber"] != car]
     gap = (other["LapStart"] - other["LapNumber"].map(own)).dt.total_seconds().abs()
     return bool(len(own)) and not (gap <= CLEAR_AIR).any()
+
+
+def lapped_near(laps: pd.DataFrame, car: int, opts: list[int]) -> bool:
+    """A car on another lap crossed the line within CLEAR_AIR seconds of `car` at the start of
+    any lap in the option window. The simulator doesn't model lapped traffic (it compares cars
+    on the same lap number only), so such stops are flagged "lapped traffic nearby, not checked"."""
+    ref = pd.Timestamp("2000-01-01", tz="UTC")
+    own = laps.loc[(laps["DriverNumber"] == car) & laps["LapNumber"].between(min(opts), max(opts)), "LapStart"].dropna()
+    other = laps.loc[laps["DriverNumber"] != car, "LapStart"].dropna()
+    o, t = ((x - ref).dt.total_seconds().to_numpy() for x in (own, other))
+    return bool(len(o) and len(t) and (np.abs(t[None, :] - o[:, None]) <= CLEAR_AIR).any())
+
+
+def answer_pool(stops: pd.DataFrame, undercut_passed: bool) -> pd.DataFrame:
+    """Stops that may get an answer (and supply the worked examples): all of them if the
+    undercut check passed, otherwise clear-air stops only (section 5)."""
+    return stops if undercut_passed else stops[stops["ClearAir"]]
 
 
 # --- Comparing options ----------------------------------------------------------------------
@@ -177,11 +195,12 @@ def compare(base_sim: dict, alt_sim: dict, col: int) -> dict:
     ok = np.isfinite(t_a) & np.isfinite(t_b)
     gain = t_a[ok] - t_b[ok]
     beats = (pb < pa) | ((pb == pa) & (t_b < t_a))
+    faster = np.isfinite(t_b) & ~(t_b >= t_a)  # finite option time below the actual (inf if retired)
     return {"mean": float(gain.mean()) if ok.any() else np.nan,
             "median": float(np.median(gain)) if ok.any() else np.nan,
             "lo": float(np.quantile(gain, 0.1)) if ok.any() else np.nan,
             "hi": float(np.quantile(gain, 0.9)) if ok.any() else np.nan,
-            "p": float(beats.mean()), "pos_actual": float(pa.mean()), "pos_option": float(pb.mean()),
+            "p": float(beats.mean()), "p_time": float(faster.mean()), "pos_actual": float(pa.mean()), "pos_option": float(pb.mean()),
             "retired": float((~np.isfinite(t_a)).mean())}
 
 

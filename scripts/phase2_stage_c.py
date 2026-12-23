@@ -186,8 +186,6 @@ def require(*steps):
         if not OUT[step].exists():
             sys.exit(f"run --{step} first")
         res = pickle.loads(OUT[step].read_bytes())
-        if step == "undercut" and not res["pass"]:
-            sys.exit("undercut check failed: stopping before the sanity check (decisions.md)")
         if step == "sanity" and res["share_a"] > SANITY_STOP_SHARE:
             sys.exit(f"sanity check: {res['share_a']:.1%} verdict a > 25%: likely model fault, stopping")
     if any(not st.startswith("recheck") for st in steps):
@@ -324,6 +322,7 @@ def eligible_stops():
                 c = held[held["DriverNumber"] == car].set_index("LapNumber")
                 rows.append({"RaceId": race, "Car": int(car), "Driver": c["Driver"].iloc[0], "InLap": a, "Cut": cut,
                              "Total": total, "Options": opts, "ClearAir": sg.clear_air(held, car, opts),
+                             "LappedNear": sg.lapped_near(held, car, opts),
                              "Late": a - cut > sg.WINDOW,
                              "Pair": f"{c.loc[a, 'Compound']}->{c.loc[a + 1, 'Compound']}"})
     return pd.DataFrame(rows)
@@ -356,7 +355,10 @@ def compare_stop(stop, keep_rows=False):
     fuel = sg.verdict(res[res["Setting"].isin(["fuel only"])].assign(Setting="base"), a, T)
     base = res[res["Setting"] == "base"].set_index("Lap")
     best = int(base["mean"].idxmax()) if base["mean"].max() > 0 else a
-    return {**{k: stop[k] for k in ("RaceId", "Car", "Driver", "InLap", "Cut", "Total", "Pair", "ClearAir", "Late")},
+    by_time = sg.verdict(res[res["Setting"] != "fuel only"].assign(p=res["p_time"]), a, T)
+    return {**{k: stop[k] for k in ("RaceId", "Car", "Driver", "InLap", "Cut", "Total", "Pair", "ClearAir", "Late",
+                                    "LappedNear")},
+            "VerdictTime": by_time.kind, "LapTime": by_time.lap,
             "Verdict": v.kind, "Lap": v.lap, "SCOnly": v.sc_only, "BestGreen": v.best_green,
             "Changes": v.changes, "Best": best, "BestGain": float(max(base["mean"].max(), 0.0)),
             "FuelClear": fuel.changes["base"], "Rows": res if keep_rows else None,
@@ -367,8 +369,12 @@ def sanity():
     require("recheck1", "recheck2", "undercut")
     stops = eligible_stops()
     print(len(stops), "eligible stops", flush=True)
+    out = []
     with mp.Pool(WORKERS) as pool:
-        out = pool.map(compare_stop, stops.to_dict("records"), chunksize=4)
+        for i, r in enumerate(pool.imap(compare_stop, stops.to_dict("records"), chunksize=2), 1):
+            out.append(r)
+            if i % 20 == 0 or i == len(stops):
+                print(f"{i}/{len(stops)} stops", flush=True)
     d = pd.DataFrame(out).drop(columns="Rows")
     return {"stops": d, "share_a": float((d["Verdict"] == "a").mean())}
 
@@ -392,9 +398,8 @@ def pick_examples(d):
 
 def examples():
     require("recheck1", "recheck2", "undercut", "sanity")
-    d = pickle.loads(OUT["sanity"].read_bytes())["stops"]
-    if not pickle.loads(OUT["undercut"].read_bytes())["pass"]:
-        d = d[d["ClearAir"]]  # section 5: only clear-air stops can get an answer
+    d = sg.answer_pool(pickle.loads(OUT["sanity"].read_bytes())["stops"],
+                       pickle.loads(OUT["undercut"].read_bytes())["pass"])
     stops = eligible_stops().set_index(["RaceId", "Car", "InLap"])
     out = []
     for kind, row in pick_examples(d):
@@ -489,6 +494,16 @@ def report():
                              f"b {sh.get('b', 0):.1%}, c {sh.get('c', 0):.1%}; best shift mean {g.Shift.mean():+.2f} "
                              f"laps, median {g.Shift.median():+.1f}.")
         lines.append("")
+        for label, g in (("All 586", d), ("Clear air (answers allowed)", d[d.ClearAir])):
+            a = g[g.Verdict == "a"]
+            later, earlier = (a.Lap > a.InLap).sum(), (a.Lap < a.InLap).sum()
+            changed = (g.Verdict != g.VerdictTime).sum()
+            lines.append(f"- {label}: {len(a)} 'lap X would have been better' ({len(a) / len(g):.1%}): X later "
+                         f"{later} ({later / len(g):.1%} of stops), earlier {earlier} ({earlier / len(g):.1%}). Verdict "
+                         f"changes with P(faster finish time) alone: {changed} of {len(g)}.")
+        ca = d[d.ClearAir]
+        lines += [f"- Clear-air stops with lapped traffic nearby (a car on another lap within 3s, not checked; the "
+                  f"simulator doesn't model lapped traffic): {int(ca.LappedNear.sum())} of {len(ca)}.", ""]
         by = d.groupby("Pair").agg(Stops=("Verdict", "size"), A=("Verdict", lambda v: (v == "a").mean()),
                                    B=("Verdict", lambda v: (v == "b").mean()), C=("Verdict", lambda v: (v == "c").mean()),
                                    MeanShift=("Shift", "mean"), MedianGain=("BestGain", "median"))
@@ -508,12 +523,17 @@ def report():
                       f"Cut lap {ex['Cut']} of {ex['Total']}. Verdict: **{verdict_text(ex)}**. Best green-flag option: "
                       f"lap {ex['BestGreen']}." + (" The cut is the 50% lap, so the traffic before the stop is "
                                                    "simulated too." if ex["Late"] else "")
-                      + ("" if ex["ClearAir"] else " Not in clear air."), "",
-                      "| Lap | Mean gain (s) | 80% range | P(beats actual) | Mean position (actual / option) |",
+                      + ("" if ex["ClearAir"] else " Not in clear air.")
+                      + (" Lapped traffic nearby, not checked." if ex["LappedNear"] else "")
+                      + (f" Using P(faster finish time) alone the verdict would be {ex['VerdictTime']}"
+                         + (f" (lap {ex['LapTime']})" if ex["LapTime"] else "") + "."
+                         if ex["VerdictTime"] != ex["Verdict"] or ex["LapTime"] != ex["Lap"] else
+                         " P(faster finish time) alone gives the same verdict."), "",
+                      "| Lap | Mean gain (s) | 80% range | P(beats actual) | P(faster finish time) |",
                       "|---|---|---|---|---|"]
             for lap, r in base.sort_index().iterrows():
                 lines.append(f"| {lap} | {r['mean']:+.2f} | {r['lo']:+.1f} to {r['hi']:+.1f} | {r['p']:.2f} | "
-                             f"{r['pos_actual']:.2f} / {r['pos_option']:.2f} |")
+                             f"{r['p_time']:.2f} |")
             lines += ["", "Clearly better laps by setting: "
                       + "; ".join(f"{k}: {v or 'none'}" for k, v in ex["Changes"].items())
                       + f"; fuel-only (not required): {ex['FuelClear'] or 'none'}.", ""]
@@ -525,7 +545,10 @@ def report():
 
 def verdict_text(ex):
     if ex["Verdict"] == "a":
-        return f"lap {ex['Lap']} would have been better" + (" (better only because of the safety car)" if ex["SCOnly"] else "")
+        return (f"lap {ex['Lap']} would have been better"
+                + (" (better only because of the safety car)" if ex["SCOnly"] else "")
+                + (" (the simulator may understate the benefit of stopping early: on the undercut pairs it put "
+                   "the early stopper +1.45s further behind on average)" if ex["Lap"] > ex["InLap"] else ""))
     if ex["Verdict"] == "b":
         return f"lap {ex['InLap']} was among the best"
     which = [k for k, v in ex["Changes"].items() if v]

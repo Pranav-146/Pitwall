@@ -186,3 +186,29 @@ def test_clear_air_means_no_car_within_3s_at_any_lap_start(setup):
     laps.loc[rows, "LapStart"] = laps.loc[rows, "LapStart"] - pd.Timedelta(seconds=60)
     assert sg.clear_air(laps, CAR, [10, 12])
     assert not sg.clear_air(laps, CAR, [9, 12])
+
+
+def test_after_an_undercut_fail_only_clear_air_stops_get_answers():
+    stops = pd.DataFrame({"Car": [1, 2, 3], "ClearAir": [True, False, True]})
+    assert sg.answer_pool(stops, undercut_passed=True)["Car"].tolist() == [1, 2, 3]
+    assert sg.answer_pool(stops, undercut_passed=False)["Car"].tolist() == [1, 3]
+
+
+def test_lapped_traffic_is_flagged_not_counted_as_dirty_air(setup):
+    _, held, _, _ = setup
+    laps = held.copy()
+    rows = (laps["DriverNumber"] == CAR) & laps["LapNumber"].between(10, 12)
+    laps.loc[rows, "LapStart"] = laps.loc[rows, "LapStart"] - pd.Timedelta(seconds=60)
+    # Car 2 on lap 9 crosses the line 1s after car 1 starts lap 10: a different lap.
+    other = (laps["DriverNumber"] == 2) & (laps["LapNumber"] == 9)
+    start10 = laps.loc[(laps["DriverNumber"] == CAR) & (laps["LapNumber"] == 10), "LapStart"].iloc[0]
+    laps.loc[other, "LapStart"] = start10 + pd.Timedelta(seconds=1)
+    assert sg.clear_air(laps, CAR, [10, 12]) and sg.lapped_near(laps, CAR, [10, 12])
+
+
+def test_p_time_counts_only_faster_finishes():
+    base = {"final": np.array([[100.0], [100.0], [np.inf]]), "retired": np.array([[np.inf], [np.inf], [30.0]]),
+            "ret_clock": np.array([[np.nan], [np.nan], [50.0]])}
+    alt = {"final": np.array([[99.0], [101.0], [np.inf]]), "retired": base["retired"], "ret_clock": base["ret_clock"]}
+    r = sg.compare(base, alt, 0)
+    assert r["p_time"] == pytest.approx(1 / 3) and r["mean"] == pytest.approx(0.0)

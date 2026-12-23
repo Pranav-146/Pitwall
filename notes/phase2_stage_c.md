@@ -62,7 +62,10 @@ The noise and pit-residual layout is new, so stage B's coverage is rechecked wit
 **Reported for the driver whose stop moves, for each option against the actual lap:**
 - finish-time gain per run (actual minus option, positive = option faster): mean, median and
   the central 80% range;
-- mean finishing position under each option;
+- P(faster finish time): the share of runs in which the option's finish time is lower (added
+  2026-12-23, since there are no track-position answers). The verdict still uses P(beats
+  actual) as committed. Each answer says whether the verdict would change with P(faster
+  finish time) alone.
 - P(option beats actual): the share of runs in which the option finishes ahead on position,
   or level on position and earlier.
 - Retirements are the same draw in every option. Runs where the driver retires are dropped
@@ -168,9 +171,13 @@ Kept as proposed, with the case definition reproduced exactly.
       of that model's score;
     - calibration in 5 probability bins is shown, as information.
   - **If it fails:** no undercut or track-position answers. Stop-lap answers are still
-    allowed, flagged, for a driver in clear air (45 of the 586 stops; no car within 3s ahead
-    or behind at the
-    start of any lap in the option window).
+    allowed, flagged, for a driver in clear air (45 of the 586 stops): **no car on the same
+    lap** within 3s ahead or behind at the start of any lap in the option window.
+    - Wording clarified on 2026-12-23, after the undercut result but before any sanity
+      result; the definition in the code is unchanged.
+    - Cars on another lap aren't checked. 30 of the 45 have one within 3s at the start of a
+      lap in the window, and are flagged "lapped traffic nearby, not checked". The simulator
+      doesn't model lapped traffic: it compares cars on the same lap number only.
     - The worked examples then come from those stops only.
     - If the check fails, stage C stops before the sanity check, and the result is described
       as "not shown to work on 71 pairs" with the difference, SE and calibration table.
@@ -224,14 +231,27 @@ Kept as proposed, with the case definition reproduced exactly.
 - **Stop rule:** if more than 25% of all 586 eligible stops get verdict a (SC-only included),
   that's treated as a likely model fault. Stage C stops there, without worked examples.
 
+- **Undercut bias, information only (2026-12-23, after the undercut check):**
+  - The simulator understates the undercut. Simulated P minus actual success is −0.134
+    (race-clustered SE 0.037) on all 282 pairs, and −0.195 before 25%.
+  - On the 71 scored pairs it's −0.004 (SE 0.043).
+  - The A-B gap after both stops (zero-randomness run, base compounds, simulated minus actual)
+    is +1.45s on the 71 scored pairs (race-clustered SE 0.79, median +0.34s).
+  - Not fixed or tuned. Every "a later lap would have been better" answer adds that the
+    simulator may understate the benefit of stopping early.
+- The sanity report also gives the share of "lap X would have been better" verdicts with X
+  later than the actual lap and with X earlier, for all 586 and for the 45 clear-air stops.
+
 ## 8. Three worked examples (rule written before the sanity run)
 
+- **From the 45 clear-air stops only**, since the undercut check failed (section 5).
 - **One per verdict class (a, b, c):** within each class, the stop with the median base-case
   best gain. For an even count, take the lower middle; break ties by race id, then car
   number.
 - If a class is empty, take the next stop above the median from class c, then from class b.
 - Each example shows:
-  - the option table (lap, mean gain, 80% range, P(beats actual), mean position) in the base
+  - the option table (lap, mean gain, 80% range, P(beats actual), P(faster finish time); no
+    finishing positions, as there are no track-position answers) in the base
     case;
   - the verdict in every setting and in fuel-only;
   - the best green-flag option and any SC label.

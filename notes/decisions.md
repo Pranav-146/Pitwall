@@ -609,3 +609,29 @@ Full text in `notes/phase2_stage_c.md`; fixed now and not changed after the firs
 - Not shown to work on 71 pairs. Under section 5: no undercut or track-position answers, and
   stop-lap answers only for clear-air stops (45 of 586), flagged.
 - Stopped before the sanity check. Waiting for Pranav; rule and sample unchanged.
+
+## 2026-12-23: After the undercut fail: sanity check on all 586, answers from 45 clear-air stops
+
+- **Pranav's decision:** the undercut check stays a FAIL. The sanity check runs on all 586
+  stops; the 25% stop rule is unchanged and based on all 586. Answers and worked examples come
+  only from the 45 clear-air stops (written fallback if a class is empty, stated).
+- **Guard:** the sanity check and examples may run after the undercut fail; the examples then
+  use clear-air stops only (`strategy.answer_pool`, tested).
+- **Clear air, clarified after the undercut result, before any sanity result:** "no car on
+  the same lap within 3s ahead or behind at the start of any lap in the option window". The
+  code's definition is unchanged.
+  - 30 of the 45 have a car on another lap within 3s at the start of a lap in the window.
+    They're flagged "lapped traffic nearby, not checked".
+  - The simulator doesn't model lapped traffic (it compares cars on the same lap number only).
+- **No track-position answers:** examples drop finishing positions. The verdict keeps
+  P(beats actual) as committed (position first). P(faster finish time) is reported too, with
+  whether the verdict would change using it alone.
+- **Undercut bias (information only, reproduced):**
+  - simulated P minus actual success: −0.134 (race-clustered SE 0.037) on 282 pairs, −0.195
+    before 25%, −0.004 (SE 0.043) on the 71 scored pairs;
+  - A-B gap after both stops, zero-randomness with base compounds, simulated minus actual:
+    +1.45s (race-clustered SE 0.79, median +0.34s) on the 71.
+  - Not fixed or tuned. Every "a later lap would have been better" answer says the simulator
+    may understate the benefit of stopping early.
+- The sanity report adds the share of verdict a with X later or earlier than the actual lap,
+  for all 586 and for the 45.
