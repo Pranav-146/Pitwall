@@ -154,3 +154,22 @@ the linear model's CV for review. The test set isn't run until a model is final.
 - Inside one race, stint effects plus lap effects absorb tyre age completely (age = lap -
   stint start + constant). The "same-lap" in-race slope update therefore uses driver and
   lap effects, identified by stops resetting age while laps go on.
+
+## 2026-12-23: Phase 1 corrections after review of the first linear CV
+
+- **Rain-reported laps stay excluded from training.** The CV "gain" from including them is
+  one race: British 2023 improves 0.53s pre-race at track weight 1.0 but only 0.04s at
+  weight 0, so it comes through British 2024's track slope (British 2024 has 193
+  rain-reported laps on slicks). The median race changes by under 0.004s at every setting,
+  and only 18-20 of 35 races improve.
+- **C5 is pooled with C4** for wear and offset (`pool_c5`). The raw fit had fresh C5 slower
+  than C3, which is backwards; C5 has 191 usable training laps.
+- **"Linear, no compound" is a permanent baseline**: the linear model with every lap treated
+  as one compound. A compound effect only counts if it beats this.
+- **One configuration for every metric**: q=1, rain=0, track=0.5, C5 pooled, in-race shrink
+  10,000, driver prior weight 0. Per-metric winners are only a sensitivity table.
+- **Every mean difference is reported with its median and races improved**, since a few
+  races can drive the mean.
+- **LightGBM trains on out-of-fold residuals by race**: each race's residuals from a linear
+  model fitted without that race, as if it were unseen. In-sample residuals already have the
+  race's own slope removed, which a new race won't have.

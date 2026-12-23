@@ -356,8 +356,10 @@ races; 2 races have no stop with full windows):
 | one average slope (wear only) | 0.970 ± 0.065 |
 | linear (q=1, rain=1, track=0.5) | 0.660 ± 0.060 |
 
-Linear vs one average slope, paired: -0.310 ± 0.052 (26 of 33 races better). The C-number
-offsets and per-compound wear are where the linear model earns its place.
+Linear vs one average slope, paired: -0.310 ± 0.052 (26 of 33 races better). **Corrected
+2026-12-23:** this gain does not come from the C-number offsets or per-compound wear. With
+every lap treated as one compound the step MAE is 0.677 vs 0.685, so it comes from separating
+tyre age from fuel. See "Phase 1 compound check" below.
 
 **Absolute lap time after the cut**, conditional on the actual stops and compounds after it
 (23,677 laps at 25%, 15,784 at 50%, 34 races):
@@ -373,11 +375,75 @@ Linear vs naive + fuel, paired: -0.037 ± 0.056 at 25% (not significant), -0.100
 at these cuts: CV picks prior weight 0.
 
 **Other checks**
-- Rain-reported training laps: including them is slightly better, -0.022 ± 0.015 pre-race
-  and -0.006 ± 0.004 in-race. Same sign throughout, about 1.5 SE.
+- Rain-reported training laps: including them looked slightly better on the mean (-0.022 ±
+  0.015 pre-race). **Corrected 2026-12-23:** that is a one-race effect, see below. They stay
+  excluded.
 - Wet-tyre races: training without the 4 changes the 31 dry races' scores by under 0.005.
   The 4 races are just harder to score (in-race 0.77 with them, 0.62 without).
 - Fitted fuel + track evolution: 3.75s over a race (physics alone about 3s).
 - Wear curves for C1-C4 are smooth and concave, about +0.75s at age 10 and +1.4s at age 20.
   C5 has only 191 usable laps; its curve (+0.37s fresh, +3.7s at age 30) is noise and
   extrapolates past its 95th-percentile age of 22.
+
+## 2026-12-23: Phase 1 compound check and one configuration
+
+Setup: `scripts/phase1_compound.py`, full tables in `notes/phase1_compound.md`. Leave-one-race-
+out over the 35 training races; test races not used. In-race: shrink 10,000, within-stint
+update; absolute: same, driver prior weight 0. MAE in seconds, mean over races, each race's
+two cuts averaged. Differences are per race, paired (negative = better), shown as mean ± SE,
+median, races better.
+
+**Rain-reported laps, per race.** The mean gain from including them is one race: British 2023
+improves 0.53s pre-race at track weight 1.0 but 0.04s at weight 0, so it comes through
+British 2024's track slope (193 rain-reported laps). The median race changes by -0.0003 to
+-0.004s, and 18-20 of 35 races improve. Excluded.
+
+**1. Ablation: compound terms on vs off** (q=1, rain=0, track=0.5, C5 separate, as first
+fitted; "no compound" = every lap treated as C3). Reproduces Pranav's check exactly.
+
+| Metric | Count | With | Without | With minus without | Median | Races better |
+|---|---|---|---|---|---|---|
+| Degradation, pre-race | 26,422 laps | 0.904 | 0.897 | +0.007 ± 0.004 | 0.000 | 15/35 |
+| Degradation, in-race | 35,900 laps | 0.774 | 0.771 | +0.004 ± 0.004 | +0.001 | 16/35 |
+| Stop step | 889 stops | 0.685 | 0.677 | +0.008 ± 0.004 | +0.003 | 15/33 |
+| Stop step, compound change | 672 stops | 0.685 | 0.681 | +0.004 ± 0.004 | -0.000 | 17/33 |
+| Absolute | 39,461 laps | 0.670 | 0.667 | +0.003 ± 0.007 | -0.002 | 18/34 |
+
+Compound terms add nothing. The linear model's stop-step gain over the baselines comes from
+separating tyre age from fuel. "Linear, no compound" is now a permanent baseline.
+
+**2. One configuration on every metric**: linear, q=1, rain=0, track=0.5, C5 pooled into C4.
+Against flat (naive + fixed fuel for absolute):
+
+| Metric | Linear | Baseline | Diff | Median | Races better | No compound |
+|---|---|---|---|---|---|---|
+| Degradation, pre-race | 0.904 | 0.929 | -0.025 | -0.009 | 18/35 | 0.897 |
+| Degradation, in-race | 0.774 | 0.787 | -0.013 | -0.002 | 19/35 | 0.771 |
+| Stop step | 0.683 | 1.118 | -0.436 | -0.492 | 29/33 | 0.677 |
+| Stop step, compound change | 0.683 | 1.116 | -0.434 | -0.439 | 28/33 | 0.681 |
+| Absolute | 0.669 | 0.736 | -0.067 | -0.083 | 25/34 | 0.667 |
+
+Pre-race linear vs flat has a median of -0.009 and only 18 of 35 races better, so a few races
+drive the mean. Sensitivity, the best per-metric settings from the 15-variant run
+(`notes/phase1_cv_linear.md`): pre-race degradation 0.876 (q=0, rain=1, track=1.0), stop step
+0.660 (q=1, rain=1, track=0.5), absolute 0.734 / 0.602 at the 25% / 50% cuts (q=0, rain=0,
+track=1.0, the per-cut values, not averaged). None changes a conclusion.
+
+**3. Partial pooling (one time-boxed attempt).** Race slopes ridge-pooled (3,000 / 20,000 /
+100,000, about 0.15x to 5x the median race's information), race-specific compound gaps
+optionally pooled (10 / 60 / 400 or none, around their information of 60-85), C-number and
+S/M/H versions, 24 variants, picked by CV on all stop steps. Race-specific gaps never help:
+for every race ridge, every gap setting is worse than none. Picks: `cnumber race=3000
+gap=none` and `sms race=3000 gap=none`.
+
+Against linear, no compound, compound-change stops: C-number pick -0.018 ± 0.012 (median
+-0.010, 20/33); S/M/H pick +0.003 ± 0.015 (median +0.005, 14/33). An attribution control,
+pooled race slopes with no compound terms, scores 0.664; C-number vs that control is -0.001 ±
+0.006 (median -0.003, 19/33). The small gain is all race-slope pooling (control vs no compound:
+-0.017 ± 0.010, median -0.004, 20/33), not compound terms.
+
+**Conclusion: the training races don't identify compound gaps.** Every compound term, global or
+race-specific, C-number or S/M/H, lands within ±0.02s of none.
+Fitted global gaps on all 35 races, fresh tyre vs the reference: C1 +0.02, C2 +0.08, C4(+C5)
+-0.06s vs C3; S/M/H puts a fresh soft 0.13s *slower* than a medium and a hard 0.08s slower.
+Too small and partly backwards to use in the simulator.
