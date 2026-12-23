@@ -13,7 +13,7 @@ linear q=1, rain=0, track=0.5, C5 separate (the configuration as first fitted). 
 | stop step | 889 stops | 0.685 | 0.677 | 0.008 | 0.004 | 0.003 | 15/33 |
 | stop step, compound change | 672 stops | 0.685 | 0.681 | 0.004 | 0.004 | -0.000 | 17/33 |
 | stop step, same compound | 217 stops | 0.595 | 0.584 | 0.012 | 0.009 | 0.006 | 7/23 |
-| absolute | 39461 laps | 0.670 | 0.667 | 0.003 | 0.007 | -0.002 | 18/34 |
+| absolute | 78922 laps | 0.670 | 0.667 | 0.003 | 0.007 | -0.002 | 18/34 |
 
 ## 2. One configuration on every metric
 
@@ -26,7 +26,7 @@ linear = q=1, rain=0, track=0.5, C5 pooled into C4. Baseline is flat, or naive +
 | stop step | 889 stops | 0.683 | 0.677 | 1.118 | 1.118 | 0.970 | -0.436 | -0.492 | 29/33 | 0.006 | 0.001 | 15/33 |
 | stop step, compound change | 672 stops | 0.683 | 0.681 | 1.116 | 1.116 | 0.978 | -0.434 | -0.439 | 28/33 | 0.002 | -0.004 | 17/33 |
 | stop step, same compound | 217 stops | 0.594 | 0.584 | 1.149 | 1.149 | 0.975 | -0.555 | -0.585 | 21/23 | 0.011 | 0.004 | 6/23 |
-| absolute | 39461 laps | 0.669 | 0.667 | 0.736 | nan | nan | -0.067 | -0.083 | 25/34 | 0.002 | -0.002 | 18/34 |
+| absolute | 78922 laps | 0.669 | 0.667 | 0.736 | nan | nan | -0.067 | -0.083 | 25/34 | 0.002 | -0.002 | 18/34 |
 
 ## 3. Partial pooling
 
@@ -34,6 +34,7 @@ Race slopes and (optionally) race-specific compound gaps shrunk by ridge penalti
 
 | Model | degradation, pre-race | degradation, in-race | stop step | stop step, compound change | stop step, same compound | absolute |
 |---|---|---|---|---|---|---|
+| pooled none race=3000 | 0.876 | 0.769 | 0.657 | 0.664 | 0.571 | 0.675 |
 | pooled cnumber race=3000 gap=none | 0.878 | 0.771 | 0.660 | 0.663 | 0.579 | 0.677 |
 | pooled cnumber race=3000 gap=10 | 0.881 | 0.773 | 0.672 | 0.678 | 0.582 | 0.691 |
 | pooled cnumber race=3000 gap=60 | 0.879 | 0.771 | 0.662 | 0.667 | 0.580 | 0.679 |
@@ -70,13 +71,24 @@ Against linear, no compound:
 | pooled cnumber race=3000 gap=none | stop step | 889 stops | 0.660 | 0.677 | -0.017 | 0.011 | -0.008 | 19/33 |
 | pooled cnumber race=3000 gap=none | stop step, compound change | 672 stops | 0.663 | 0.681 | -0.018 | 0.012 | -0.010 | 20/33 |
 | pooled cnumber race=3000 gap=none | stop step, same compound | 217 stops | 0.579 | 0.584 | -0.005 | 0.008 | 0.005 | 11/23 |
-| pooled cnumber race=3000 gap=none | absolute | 39461 laps | 0.677 | 0.667 | 0.010 | 0.006 | -0.002 | 18/34 |
+| pooled cnumber race=3000 gap=none | absolute | 78922 laps | 0.677 | 0.667 | 0.010 | 0.006 | -0.002 | 18/34 |
 | pooled sms race=3000 gap=none | degradation, pre-race | 26422 laps | 0.882 | 0.897 | -0.015 | 0.013 | -0.002 | 20/35 |
 | pooled sms race=3000 gap=none | degradation, in-race | 35900 laps | 0.772 | 0.771 | 0.002 | 0.007 | -0.002 | 19/35 |
 | pooled sms race=3000 gap=none | stop step | 889 stops | 0.679 | 0.677 | 0.002 | 0.014 | 0.003 | 16/33 |
 | pooled sms race=3000 gap=none | stop step, compound change | 672 stops | 0.684 | 0.681 | 0.003 | 0.015 | 0.005 | 14/33 |
 | pooled sms race=3000 gap=none | stop step, same compound | 217 stops | 0.587 | 0.584 | 0.004 | 0.010 | 0.002 | 10/23 |
-| pooled sms race=3000 gap=none | absolute | 39461 laps | 0.682 | 0.667 | 0.015 | 0.009 | 0.004 | 12/34 |
+| pooled sms race=3000 gap=none | absolute | 78922 laps | 0.682 | 0.667 | 0.015 | 0.009 | 0.004 | 12/34 |
+
+Attribution control: the same race-slope pooling (3,000, track weight 1.0) with no compound terms.
+
+| Metric | Control MAE | C-number pick vs control: Mean diff | C-number pick vs control: SE | C-number pick vs control: Median diff | C-number pick vs control: Races better | control vs no compound: Mean diff | control vs no compound: SE | control vs no compound: Median diff | control vs no compound: Races better |
+|---|---|---|---|---|---|---|---|---|---|
+| degradation, pre-race | 0.876 | 0.002 | 0.003 | 0.001 | 14/35 | -0.021 | 0.011 | -0.007 | 20/35 |
+| degradation, in-race | 0.769 | 0.002 | 0.003 | 0.000 | 15/35 | -0.002 | 0.006 | -0.001 | 19/35 |
+| stop step | 0.657 | 0.003 | 0.006 | -0.001 | 18/33 | -0.020 | 0.010 | -0.007 | 20/33 |
+| stop step, compound change | 0.664 | -0.001 | 0.006 | -0.003 | 19/33 | -0.017 | 0.010 | -0.004 | 20/33 |
+| stop step, same compound | 0.571 | 0.008 | 0.008 | 0.001 | 11/23 | -0.013 | 0.010 | -0.005 | 13/23 |
+| absolute | 0.675 | 0.002 | 0.006 | -0.003 | 18/34 | 0.008 | 0.006 | 0.003 | 10/34 |
 
 Stop step MAE by compound change (stops pooled):
 

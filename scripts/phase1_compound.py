@@ -45,6 +45,8 @@ def specs() -> list[cv.Spec]:
         linear("linear raw (C5 separate)", pool_c5=False),
         linear("linear, no compound", compounds="none"),
         linear("linear", pool_c5=True),
+        # Attribution control: the pooling with no compound terms.
+        linear("pooled none race=3000", compounds="none", race_ridge=3000.0, track_weight=1.0),
     ]
     for compounds in ("cnumber", "sms"):
         for rr in RACE_RIDGES:
@@ -178,6 +180,15 @@ def report(result: pd.DataFrame) -> str:
             row.update(compare(wide[m], pick, "linear, no compound"))
             rows.append(row)
     lines += ["Against linear, no compound:", "", plain(pd.DataFrame(rows).set_index(["Model", "Metric"])), ""]
+    control = "pooled none race=3000"
+    rows = []
+    for m in METRICS:
+        row = {"Metric": m, "Control MAE": wide[m][control].mean()}
+        row.update({f"C-number pick vs control: {k}": v for k, v in compare(wide[m], pick_c, control).items()})
+        row.update({f"control vs no compound: {k}": v for k, v in compare(wide[m], control, "linear, no compound").items()})
+        rows.append(row)
+    lines += ["Attribution control: the same race-slope pooling (3,000, track weight 1.0) with no "
+              "compound terms.", "", plain(pd.DataFrame(rows).set_index("Metric")), ""]
 
     # Compound-change stops by kind, pick vs no compound.
     steps = result[(result.Metric == "step") & (result.Mode == "pre") & (result.Cut == "all")]
