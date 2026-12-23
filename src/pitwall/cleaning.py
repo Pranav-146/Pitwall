@@ -72,6 +72,27 @@ def neutralised_periods(
     return periods
 
 
+def typed_periods(race_control: pd.DataFrame, race_end: pd.Timestamp) -> list[tuple[pd.Timestamp, pd.Timestamp, str]]:
+    """Like `neutralised_periods`, with each span's kind: "RED" if a red flag was shown in it,
+    else "SC" if a safety car was deployed (a VSC that becomes an SC is an SC), else "VSC"."""
+    periods, opened, kind = [], None, None
+    rank = {"VSC": 0, "SC": 1, "RED": 2}
+    for row in race_messages(race_control).itertuples():
+        message = row.message
+        new = "RED" if row.flag == "RED" else {"SAFETY CAR DEPLOYED": "SC", "VIRTUAL SAFETY CAR DEPLOYED": "VSC"}.get(message)
+        if new is not None:
+            opened = row.date if opened is None else opened
+            kind = new if kind is None or rank[new] > rank[kind] else kind
+        elif opened is not None:
+            sc_over = message in ("SAFETY CAR IN THIS LAP", "VIRTUAL SAFETY CAR ENDING")
+            if (sc_over and kind != "RED") or (kind == "RED" and message == "SESSION STARTED"):
+                periods.append((opened, row.date, kind))
+                opened, kind = None, None
+    if opened is not None:
+        periods.append((opened, race_end, kind))
+    return periods
+
+
 def red_flag_periods(race_control: pd.DataFrame) -> list[tuple[pd.Timestamp, pd.Timestamp]]:
     """Time spans under a red flag before the chequered flag, each ending when the session
     restarts."""

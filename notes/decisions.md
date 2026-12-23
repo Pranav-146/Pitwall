@@ -229,3 +229,36 @@ answer. No practice-session data.
   `notes/phase1_test.md`. The late in-race degradation shortfall against fuel-only and
   average slope is logged, not tuned. Test races are spent: no further Phase 1 model choice may
   use them.
+
+## 2026-12-23: Phase 2 plan approved; stage A rules (fixed before the first scored run)
+
+Plan in `notes/phase2_plan.md` (approved with review changes; holdout refit on all 43 usable
+2023-24 races approved; compound gap 0.10 s/lap per step, range 0.0-0.4, approved as a stated
+assumption).
+
+**Stage A: deterministic replay, hindsight mode** (`pitwall.replay`, `scripts/phase2_stage_a.py`)
+- Races: the 31 dry training races (no inter/wet stints). Qatar 2023 is included, since
+  hindsight replays use its actual stops, which obey its 18-lap limit.
+- Cuts at 25% and 50% distance (Phase 1 cut laps). Each race scores the mean of its two cuts.
+- Inputs after the cut: only the actual stops, compounds, tyre ages and SC/VSC/red timeline
+  (by the leader's lap windows), plus the start time of the cut lap. Enforced by a garbage-data
+  test.
+- Lap time: final Phase 1 model fitted on the other 34 training races, in-race wear update
+  (shrink 10,000) and driver offsets from laps before the cut, prior weight 0.
+- Components, fitted on the other 30 dry training races: per-track median green-flag pit loss
+  (pooled median for tracks with no other race); pooled pit loss for stops with the in-lap under
+  SC or VSC; pooled ratios of neutralised-lap time to the driver's green median for SC, VSC
+  and the restart lap; SC bunching to a pooled minimum gap (median gap between lead-lap cars at
+  the restart), lapped cars excluded.
+- A red flag after the cut ends the replay; that cut is scored at the red flag.
+- Metrics: finishing position MAE over classified finishers running at the cut (Jolpica
+  order), and finish gap MAE (gap to the first car, lead-lap finishers). Diagnostics only: gap
+  MAE at 75% distance, Spearman.
+- Baselines with the same information: carry-forward (order and gaps at the cut) and pace-only
+  (each car's median usable lap before the cut, the same pit-loss and SC handling).
+- **Pass:** the replay beats both baselines on position MAE and on finish gap MAE (4
+  comparisons), each with mean paired difference below -2 SE and better in at least 60% of
+  races.
+- If it fails: one logged fix attempt on training races, then keep the simpler version, state
+  the limitation, and move on.
+- Development before these rules: one race (Spain 2023) was replayed to check the mechanics.
