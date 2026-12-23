@@ -47,7 +47,7 @@ def synthetic_race(
                     "RaceId": race_id, "Track": track, "DriverNumber": d + 1, "Driver": f"D{d:02d}",
                     "Team": f"T{d // 2}", "LapNumber": lap, "TotalLaps": total, "Stint": stint,
                     "Compound": NAMES[rank], "CNumber": c, "TyreLife": age, "LapTimeSeconds": time,
-                    "input_ok": lap > 1, "score_ok": lap > 1, "rain_ok": True,
+                    "input_ok": lap > 1, "score_ok": lap > 1, "rain_ok": True, "is_wet": False,
                 }
             )
     return pd.DataFrame(rows)
