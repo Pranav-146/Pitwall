@@ -73,7 +73,7 @@ range again.
 `is_rain_reported` stays informational in cleaning. Phase 1 training excludes those laps by
 default and reports an include/exclude ablation.
 
-## 2026-12-23: Race-level train/test split (pending Pranav's confirmation)
+## 2026-12-23: Race-level train/test split (confirmed by Pranav 2026-12-23, frozen)
 
 Built by `pitwall.splits` into `splits.json`, from the audit.
 
@@ -85,6 +85,12 @@ Built by `pitwall.splits` into `splits.json`, from the audit.
 - Races from 2025 on never train the model behind the reported test score. They only go into
   the final simulator model or a new, later test set.
 
-Once confirmed, the split is frozen. `tests/test_splits.py` fails if a new audit disagrees with
-`splits.json`, but rerunning `build_splits.py` would rewrite both. On confirmation, the exact
-test and train race lists get pinned in a test so that can't happen silently.
+Confirmed and frozen on 2026-12-23. `tests/test_splits.py` pins the exact train, test,
+wet_check and quarantined lists, so rerunning `build_splits.py` after a data change can't move a
+race between groups silently. A new audit that disagrees is a data problem to investigate.
+
+## 2026-12-23: Model selection by leave-one-race-out CV on train only
+
+All tuning and model selection (features, hyperparameters, model family, the rain-reported
+ablation) uses leave-one-race-out CV over the 35 training races. The 8 test races are only for
+final scoring, run once per final model, never for choosing anything.

@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from pitwall.splits import build_splits
+from pitwall.splits import build_splits, load_splits
 
 GROUPS = ["train", "test", "wet_check", "quarantined"]
 
@@ -60,3 +60,27 @@ def test_later_season_races_are_refused():
     audit = pd.DataFrame([race(2024, n) for n in range(1, 12)] + [race(2025, 1)])
     with pytest.raises(ValueError, match="after the test window"):
         build_splits(audit)
+
+
+# Frozen on 2026-12-23, confirmed by Pranav. Changing any list here changes the reported test
+# score's meaning: don't edit it to make a new audit pass. A new audit that disagrees with these
+# lists is a data change to investigate, not a split to regenerate.
+FROZEN = {
+    "train": [(2023, n) for n in (1, 2, 4, 5, 6, 7, *range(9, 23))]
+    + [(2024, n) for n in range(1, 16)],
+    "test": [(2024, n) for n in (16, 17, 18, 19, 20, 22, 23, 24)],
+    "wet_check": [(2024, 21)],
+    "quarantined": [(2023, 3), (2023, 8)],
+}
+
+
+def test_split_matches_the_frozen_lists():
+    # No skip: splits.json is committed and frozen, so a missing file is a failure.
+    splits = load_splits()
+    assert {group: keys(splits[group]) for group in FROZEN} == FROZEN
+    assert len(FROZEN["train"]) == 35
+
+
+def test_frozen_split_has_the_2025_rule():
+    splits = load_splits()
+    assert any("2025" in rule and "never into training" in rule for rule in splits["rules"])
