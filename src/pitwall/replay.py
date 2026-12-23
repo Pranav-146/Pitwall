@@ -207,6 +207,7 @@ def fit_vsc(laps: pd.DataFrame, periods: dict[int, list], comps: Components) -> 
 # --- Traffic --------------------------------------------------------------------------------
 
 TRAFFIC_WINDOW = 1.0  # a car starting a lap within this of the car ahead is in traffic
+PASS_MARGIN = 0.1  # cumulative rule: a passing car ends the lap at least this far ahead
 
 
 @dataclass
@@ -217,6 +218,8 @@ class Traffic:
     dirty_air: float = 0.0  # extra time per lap within the window of the car ahead
     min_gap: float = 0.5  # closest a held car sits behind the car ahead
     window: float = TRAFFIC_WINDOW
+    rule: str = "threshold"  # "threshold": pass if P >= 0.5 this lap; "cumulative": see replay
+    costs: tuple = (0.0, 0.0)  # traffic costs for cleaning the offsets only (<1s, 1-2s)
 
     def p_pass(self, advantage, track: str):
         z = self.intercept + self.slope * np.asarray(advantage, dtype=float) + self.track.get(track, 0.0)
@@ -263,7 +266,7 @@ def following_laps(laps: pd.DataFrame, model: Linear, timelines: dict[int, pd.Se
     rows = rows[~np.isnan(t_me) & ~np.isnan(t_them)]
     rows["Advantage"] = rows["AheadExpected"] - rows["Expected"]
     rows["Excess"] = rows["LapTimeSeconds"] - rows["Expected"]
-    return rows[["RaceId", "Track", "LapNumber", "DriverNumber", "Gap", "Advantage", "Passed", "NextGap", "Excess"]]
+    return rows[["RaceId", "Track", "LapNumber", "DriverNumber", "AheadCar", "Gap", "Advantage", "Passed", "NextGap", "Excess"]]
 
 
 def fit_traffic(rows: pd.DataFrame, track_ridge: float = 20.0) -> Traffic:
@@ -290,6 +293,47 @@ def fit_traffic(rows: pd.DataFrame, track_ridge: float = 20.0) -> Traffic:
         dirty_air=float(unforced["Excess"].median()) if len(unforced) else 0.0,
         min_gap=float(held["NextGap"].median()) if len(held) else 0.5,
     )
+
+
+def fit_traffic_costs(laps: pd.DataFrame, model: Linear) -> tuple[float, float]:
+    """Cost of a lap starting within 1s, and 1-2s, of the car ahead: usable-lap residuals from
+    the tyre model regressed on the two indicators with race-lap and driver-within-race
+    effects (both projected out)."""
+    use = laps[ev.usable(laps)].copy()
+    use["Gap"] = gap_ahead(laps).loc[use.index]
+    use["Resid"] = use["LapTimeSeconds"] - model.curve(laps).loc[use.index]
+    use = use[use["Resid"].notna()]
+    X = np.column_stack([(use["Gap"] < TRAFFIC_WINDOW).to_numpy(float),
+                         ((use["Gap"] >= TRAFFIC_WINDOW) & (use["Gap"] < CLEAN_GAP)).to_numpy(float)])
+    groups = [pd.factorize(pd.MultiIndex.from_frame(use[["RaceId", "LapNumber"]]))[0],
+              pd.factorize(pd.MultiIndex.from_frame(use[["RaceId", "DriverNumber"]]))[0]]
+    Xt = np.column_stack([ev.demean(X[:, j], groups) for j in range(2)])
+    yt = ev.demean(use["Resid"].to_numpy(), groups)
+    b = np.linalg.lstsq(Xt, yt, rcond=None)[0]
+    return float(b[0]), float(b[1])
+
+
+def predicted_passes(rows: pd.DataFrame, traffic: Traffic, rule: str) -> pd.DataFrame:
+    """Apply a pass rule to the actual following episodes (consecutive laps behind the same car
+    inside the window). Per episode: whether the rule passes within it, and whether the car
+    actually passed."""
+    out = []
+    rows = rows.sort_values(["RaceId", "DriverNumber", "LapNumber"])
+    for (race, car), g in rows.groupby(["RaceId", "DriverNumber"]):
+        new = (g["AheadCar"] != g["AheadCar"].shift()) | (g["LapNumber"] != g["LapNumber"].shift() + 1)
+        for _, ep in g.groupby(new.cumsum()):
+            survive, predicted = 1.0, False
+            for row in ep.itertuples():
+                p = float(traffic.p_pass(row.Advantage, row.Track))
+                if rule == "threshold":
+                    predicted |= p >= 0.5
+                else:
+                    survive *= 1 - (p if row.Advantage > 0 else 0.0)
+                    predicted |= 1 - survive >= 0.5
+                if predicted:
+                    break
+            out.append({"RaceId": race, "Predicted": predicted, "Actual": bool(ep["Passed"].any())})
+    return pd.DataFrame(out)
 
 
 # --- Replay ---------------------------------------------------------------------------------
@@ -344,7 +388,15 @@ def gap_ahead(laps: pd.DataFrame) -> pd.Series:
     return gaps.reindex(laps.index)
 
 
-def _driver_level(resid: pd.Series, laps: pd.DataFrame, cut: int, offsets: str, dirty_air: float) -> pd.Series:
+def traffic_cost(gap: pd.Series, costs: tuple[float, float]) -> np.ndarray:
+    """Fitted time cost of a lap starting within 1s, or 1-2s, of the car ahead."""
+    near = (gap < TRAFFIC_WINDOW).to_numpy()
+    mid = ((gap >= TRAFFIC_WINDOW) & (gap < CLEAN_GAP)).to_numpy()
+    return np.where(near, costs[0], np.where(mid, costs[1], 0.0))
+
+
+def _driver_level(resid: pd.Series, laps: pd.DataFrame, cut: int, offsets: str, dirty_air: float,
+                  costs: tuple[float, float] = (0.0, 0.0)) -> pd.Series:
     """Each driver's mean residual over usable laps before the cut. offsets="clean": over laps
     starting at least CLEAN_GAP behind the car ahead when the driver has MIN_CLEAN_LAPS of them;
     otherwise (fallback) over all usable laps, with `dirty_air` taken off laps that start
@@ -354,6 +406,8 @@ def _driver_level(resid: pd.Series, laps: pd.DataFrame, cut: int, offsets: str, 
     if offsets == "all":
         return r.groupby(rows["Driver"]).mean()
     gap = gap_ahead(laps[laps["LapNumber"] < cut]).loc[rows.index]
+    if offsets == "costed":
+        return (r - traffic_cost(gap, costs)).groupby(rows["Driver"]).mean()
     clean = gap.isna() | (gap >= CLEAN_GAP)
     by_clean = r[clean].groupby(rows.loc[clean, "Driver"]).agg(["mean", "size"])
     corrected = r - np.where(gap < TRAFFIC_WINDOW, dirty_air, 0.0)
@@ -363,17 +417,22 @@ def _driver_level(resid: pd.Series, laps: pd.DataFrame, cut: int, offsets: str, 
 
 
 def lap_predictions(laps: pd.DataFrame, cut: int, model: Linear, pace: str = "model",
-                    monotone: bool = False, offsets: str = "all", dirty_air: float = 0.0) -> pd.Series:
+                    monotone: bool = False, offsets: str = "all", dirty_air: float = 0.0,
+                    costs: tuple[float, float] = (0.0, 0.0)) -> pd.Series:
     """Green-flag lap time for every row of `laps` (whose rows from the cut on hold PLAN_COLUMNS
     only). pace="model": Phase 1 curve with the in-race wear update and offsets from laps before
     the cut; with `monotone`, total wear (after the update) never falls as tyre age rises, and
     the offsets are fitted against that curve. pace="median": each driver's median usable lap
     before the cut. offsets="clean": offsets (or medians) from clean-air laps (see
-    `_driver_level`)."""
+    `_driver_level`). offsets="costed": all usable laps before the cut, each with its fitted
+    traffic cost (`costs`, for laps within 1s and 1-2s of the car ahead) taken off."""
     before = laps[ev.usable(laps) & (laps["LapNumber"] < cut)]
     if pace == "median":
         if offsets == "all":
             med = before.groupby("Driver")["LapTimeSeconds"].median()
+        elif offsets == "costed":
+            gap = gap_ahead(laps[laps["LapNumber"] < cut]).loc[before.index]
+            med = (before["LapTimeSeconds"] - traffic_cost(gap, costs)).groupby(before["Driver"]).median()
         else:
             gap = gap_ahead(laps[laps["LapNumber"] < cut]).loc[before.index]
             clean = gap.isna() | (gap >= CLEAN_GAP)
@@ -394,7 +453,7 @@ def lap_predictions(laps: pd.DataFrame, cut: int, model: Linear, pace: str = "mo
         priors = pd.DataFrame({"Driver": pd.Series(dtype=object), "Prior": pd.Series(dtype=float)})
         pred = absolute_predictions(laps, shifted, cut, priors, 0.0)
         return pred.fillna(shifted + (pred - shifted).median())
-    level = _driver_level(laps["LapTimeSeconds"] - shifted, laps, cut, offsets, dirty_air)
+    level = _driver_level(laps["LapTimeSeconds"] - shifted, laps, cut, offsets, dirty_air, costs)
     return shifted + laps["Driver"].map(level).fillna(level.median())
 
 
@@ -425,7 +484,8 @@ def replay(laps: pd.DataFrame, cut: int, model: Linear | None, comps: Components
     known = laps[laps["LapNumber"] < cut]
     frame = pd.concat([known, _plan(laps, cut, cars)], ignore_index=True)
     dirty = traffic.dirty_air if traffic is not None else 0.0
-    green = lap_predictions(frame, cut, model, pace, monotone, offsets, dirty)
+    costs = tuple(traffic.costs) if traffic is not None else (0.0, 0.0)
+    green = lap_predictions(frame, cut, model, pace, monotone, offsets, dirty, costs)
     future = frame[frame["LapNumber"] >= cut].assign(Green=green)
     red = [l for l in timeline.index[timeline == "RED"] if l >= cut]
     last = (min(red) - 1) if red else int(laps["TotalLaps"].iloc[0])
@@ -446,6 +506,8 @@ def replay(laps: pd.DataFrame, cut: int, model: Linear | None, comps: Components
     vsc = [((a - clock0).total_seconds(), (b - clock0).total_seconds()) for a, b in (vsc_periods or [])]
 
     clock = t0.to_numpy(dtype=float).copy()
+    behind = np.full(len(cars), -1)  # car each car is held behind (cumulative rule)
+    survive = np.ones(len(cars))  # running product of (1 - p) while behind it
     ends = {}
     for lap in grids["Base"].index:
         start = clock.copy()
@@ -460,12 +522,31 @@ def replay(laps: pd.DataFrame, cut: int, model: Linear | None, comps: Components
         if traffic is not None and timeline.get(lap) == "GREEN":
             busy = (grids["PitIn"].loc[lap].to_numpy() + grids["PitOut"].loc[lap].to_numpy()) > 0
             order = [i for i in np.argsort(start) if not np.isnan(start[i])]
+            following = set()
             for ahead, i in zip(order, order[1:]):
                 if busy[i] or busy[ahead] or share[i] > 0 or start[i] - start[ahead] >= traffic.window:
                     continue
-                if traffic.passes(lap_time[ahead] - lap_time[i], track):
+                advantage = lap_time[ahead] - lap_time[i]
+                if traffic.rule == "cumulative":
+                    # Accumulate 1 - prod(1 - p) while behind the same car inside the window;
+                    # pass once it reaches 0.5. No pace advantage, no pass.
+                    if behind[i] != ahead:
+                        survive[i] = 1.0
+                    p = float(traffic.p_pass(advantage, track)) if advantage > 0 else 0.0
+                    survive[i] *= 1 - p
+                    if 1 - survive[i] >= 0.5:
+                        end[i] = min(end[i], end[ahead] - PASS_MARGIN)  # the pass completes this lap
+                        continue
+                    behind[i] = ahead
+                    following.add(i)
+                elif traffic.passes(advantage, track):
                     continue
                 end[i] = max(end[i] + traffic.dirty_air, end[ahead] + traffic.min_gap)
+            for i in range(len(start)):
+                if i not in following:
+                    behind[i], survive[i] = -1, 1.0
+        elif traffic is not None:
+            behind[:], survive[:] = -1, 1.0
         clock = end
         if timeline.get(lap) == "SC" and timeline.get(lap + 1, "GREEN") != "SC":
             clock = _bunch(clock, comps.spacing, np.nanmedian(grids["Base"].loc[lap].to_numpy(dtype=float)))

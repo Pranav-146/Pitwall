@@ -327,3 +327,38 @@ run used the old component.
 - **Stage A2 result (2026-12-23): FAIL**, and worse than fixed stage A on finish gap (+2.34 ±
   0.78s, 9/31). Details in RESULTS.md. The one A2 fix attempt is proposed for review, not run.
   The simulator stays on fixed stage A (no traffic) until then.
+
+## 2026-12-23: Stage A2 fix attempt (the one allowed), fixed before scoring
+
+Two parts, scored together once (`scripts/phase2_stage_a2_fix.py`), same 31 races, same rule
+(beats carry-forward and pace-only on finishing position and finish gap MAE by more than 2 SE,
+better in at least 60% of races). No other variants scored for selection; the diagnostics
+are explanation only.
+1. **Cumulative pass rule.** While a car starts consecutive green laps within 1.0s behind the
+   same car, it accumulates 1 - prod(1 - p), with p from the pass model and p = 0 when it has
+   no pace advantage; it passes on the lap this reaches 0.5. Passing completes the overtake:
+   the car ends that lap at least 0.1s ahead of the car it passes (added when building it:
+   without this, a small advantage "passes" without getting by and is held again). The
+   accumulation resets when the car ahead changes, the gap leaves the window, either car is on
+   an in- or out-lap, the car's lap has VSC, or the lap isn't green. Held cars end no earlier
+   than the car ahead plus the fitted min gap. No dirty-air loss is added in the simulation.
+2. **Traffic-costed offsets.** The clean-air/fallback split is dropped. Every driver's offset
+   uses all usable laps before the cut, with a fitted traffic cost taken off laps starting
+   within 1s, and within 1-2s, of the car ahead. Costs: usable-lap residuals from the fold's
+   tyre model regressed on the two gap indicators with race-lap and driver-within-race effects
+   projected out, fitted on the other 30 dry races. The costs only clean the offsets; they
+   are not added during the simulation, since the hold rule already costs that time.
+- Component checks (leave one race out, before the replay run): residual MAE with vs without
+  the costs on held-out usable laps (after lap and driver effects); cumulative-rule predicted
+  passes against actual passes per race on the actual following episodes, with the old rule
+  alongside.
+- Diagnostics, one change at a time from fixed stage A with time-based VSC: costed offsets
+  alone, cumulative traffic alone, both; plus the slope of finish error on pre-cut traffic
+  share.
+
+**Decided now, before scoring:**
+- If the A2 fix passes, it becomes the simulator's base.
+- If it fails, the simulator keeps fixed stage A with its original offsets and no traffic,
+  even if a diagnostic variant looks better. RESULTS.md and README will say the simulator
+  doesn't model traffic, so its undercut and track-position answers are limited. No more A2
+  attempts in v1.

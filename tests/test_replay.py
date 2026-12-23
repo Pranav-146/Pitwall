@@ -167,3 +167,59 @@ def test_a_held_car_stays_behind_and_a_much_faster_one_passes():
     held = rp.replay(laps, 4, None, comps, timeline, pace="median", traffic=traffic)
     assert free.loc[10, 2] < free.loc[10, 1]  # free air: car 2 gets ahead
     assert np.allclose(held.loc[10, 2] - held.loc[10, 1], 0.7)  # in traffic: held 0.7s behind
+
+
+def two_car_race(pace2, offset2, total=12):
+    rows = []
+    for car, pace, offset in ((1, 92.0, 0.0), (2, pace2, offset2)):
+        for lap in range(1, total + 1):
+            rows.append({"RaceId": 1, "Year": 2024, "Round": 1, "Track": "X", "TotalLaps": total, "DriverNumber": car,
+                         "Driver": f"D{car}", "Team": "T", "LapNumber": lap, "Stint": 1, "Compound": "MEDIUM",
+                         "CNumber": 3.0, "TyreLife": lap, "PitIn": False, "PitOut": False, "StartTrackTemp": 30.0,
+                         "StartAirTemp": 20.0, "LapTimeSeconds": pace,
+                         "LapStart": T0 + pd.Timedelta(seconds=offset + (lap - 1) * pace),
+                         "input_ok": True, "score_ok": True, "rain_ok": True})
+    return pd.DataFrame(rows), pd.Series("GREEN", index=range(1, total + 1), dtype=object)
+
+
+def test_cumulative_rule_passes_once_one_minus_the_product_reaches_a_half():
+    # p = 0.2 a lap at a 0.5s advantage: 1 - 0.8^k first reaches 0.5 at k = 4.
+    traffic = rp.Traffic(intercept=np.log(0.25) - 0.5, slope=1.0, min_gap=0.7, rule="cumulative")
+    assert np.isclose(traffic.p_pass(0.5, "X"), 0.2)
+    laps, timeline = two_car_race(91.5, 1.8)  # 0.3s behind car 1 at the start of lap 4
+    out = rp.replay(laps, 4, None, rp.Components(ratio={"GREEN": 1.0}), timeline, pace="median", traffic=traffic)
+    gap = out[2] - out[1]
+    assert np.allclose(gap.loc[4:6], 0.7)  # held on laps 4, 5 and 6
+    assert gap.loc[7] < 0  # passes on the fourth lap behind
+    threshold = rp.Traffic(**{**traffic.__dict__, "rule": "threshold"})
+    held = rp.replay(laps, 4, None, rp.Components(ratio={"GREEN": 1.0}), timeline, pace="median", traffic=threshold)
+    assert ((held[2] - held[1]).loc[4:] > 0).all()  # the old rule never lets it by
+
+
+def test_cumulative_rule_never_passes_without_a_pace_advantage():
+    traffic = rp.Traffic(intercept=0.0, slope=1.0, min_gap=0.7, rule="cumulative")  # p = 0.5 at zero advantage
+    laps, timeline = two_car_race(92.0, 0.3)
+    out = rp.replay(laps, 4, None, rp.Components(ratio={"GREEN": 1.0}), timeline, pace="median", traffic=traffic)
+    assert ((out[2] - out[1]) > 0).all()
+
+
+def test_costed_offsets_take_the_traffic_cost_off_laps_in_traffic():
+    laps, timeline = two_car_race(92.0, 0.5)  # car 2 always 0.5s behind car 1: every lap in traffic
+    traffic = rp.Traffic(costs=(0.3, 0.15), min_gap=0.7)
+    plain = rp.lap_predictions(laps, 6, None, pace="median")
+    costed = rp.lap_predictions(laps, 6, None, pace="median", offsets="costed", costs=traffic.costs)
+    car2 = laps["DriverNumber"] == 2
+    assert np.allclose(plain[car2] - costed[car2], 0.3)
+    assert np.allclose(plain[~car2], costed[~car2])  # the leader has no car ahead
+
+
+def test_cumulative_traffic_and_costed_offsets_pass_the_garbage_test(setup):
+    model, held, timeline, comps = setup
+    comps = rp.Components(**{**comps.__dict__, "vsc_slope": 0.38, "vsc_loss_drop": 4.0})
+    traffic = rp.Traffic(intercept=-2.6, slope=1.7, track={"T1": 0.3}, min_gap=0.7, rule="cumulative", costs=(0.32, 0.15))
+    vsc = [(T0 + pd.Timedelta(seconds=3000), T0 + pd.Timedelta(seconds=3150))]
+    kwargs = dict(monotone=True, offsets="costed", traffic=traffic, vsc_periods=vsc)
+    for pace in ("model", "median"):
+        clean = rp.replay(held, 20, model, comps, timeline, pace, **kwargs)
+        noisy = rp.replay(garbage(held, 20, np.random.default_rng(3)), 20, model, comps, timeline, pace, **kwargs)
+        pd.testing.assert_frame_equal(clean, noisy)

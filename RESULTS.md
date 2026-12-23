@@ -729,7 +729,12 @@ Pace-only uses the same time-based VSC. Script `scripts/phase2_stage_a2.py`, ful
   0.1276, -0.026 ± 0.007, better in 28 of 31 races. It passes on its own. Passing needs about
   1.5s a lap of pace advantage for P = 0.5 (1.16-1.66 by track).
 - Dirty-air loss: fitted at 0.000s a lap (folds -0.014 to +0.017); no better than no loss on
-  2,862 held-out laps (+0.001 ± 0.0005). Holding behind slower cars is all there is.
+  2,862 held-out laps (+0.001 ± 0.0005). **Correction (2026-12-23):** this does not mean
+  traffic costs nothing. It covers only followers not expected to be faster than the car
+  ahead, measured against driver levels that often already include traffic. Fitted with
+  driver-within-race and race-lap effects on all usable laps, a lap starting within 1s of the
+  car ahead costs +0.320s (race-clustered SE 0.027, positive in 31 of 31 races) and one within
+  1-2s +0.157s (SE 0.016, 30 of 31); on first-quarter laps +0.298s and +0.160s.
 - Held gap behind a slower car: 0.67s.
 
 | A2 vs | Position MAE: A2 / baseline, diff (SE), better | Finish gap MAE (s): A2 / baseline, diff (SE), better |
@@ -751,12 +756,16 @@ gap MAE in seconds, negative = the change helps):
 | Time-based VSC (pace-only) | +0.014 (0.015) | -0.09 (0.25) |
 
 - The tyre model is the one consistent gain (26/31 and 22/31 races).
+- With the tyre model, clean-air offsets left finish gap level (-0.01s against fixed stage A;
+  note this compares time-based with old VSC handling, whose effect is under 0.1s) and made
+  position worse (+0.117, SE 0.036, better in only 6 of 31 races).
 - The clean-air offsets make things worse. 589 of 1,198 driver-cuts have fewer than 5
   clean-air laps and use the fallback, which corrects nothing because the dirty-air loss is
   0. Those cars keep traffic in their offsets, and the traffic model then holds them again:
   the traffic-share slope of the finish error rises from 15.7s (fixed stage A) to 19.4s.
 - The deterministic pass rule (pass only if P >= 0.5, i.e. about 1.5s a lap faster) holds
   moderately faster cars indefinitely, where in reality 13.5% of following laps end in a pass.
+  It would allow only 199 (22.0%) of the 904 real passes.
 - The VSC correction changes almost nothing (few VSC laps after the cuts).
 
 Worst A2 races: Bahrain 2023 (50s; Gasly +72s, Tsunoda +64s, the traffic-bound midfield),
