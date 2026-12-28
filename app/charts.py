@@ -57,15 +57,15 @@ def gains(g: pd.DataFrame, actual: int) -> alt.LayerChart:
               axis=alt.Axis(values=laps, format="d", grid=False, labelOverlap=True, labelFlush=False))
     base = alt.Chart(g).encode(x=x, tooltip=tips)
     here = alt.Chart(pd.DataFrame({"lap": [actual], "gain": [0.0], "name": ["actual"]}))
-    y = alt.Y("gain:Q", title="Seconds gained (up = faster than the actual stop)", axis=alt.Axis(grid=True, format="+.0f"))
+    y = alt.Y("gain:Q", title="Seconds gained", axis=alt.Axis(grid=True, format="+.0f"))
     return alt.layer(
         alt.Chart(pd.DataFrame({"gain": [0.0]})).mark_rule(color=GREY, strokeWidth=1.5, strokeDash=[6, 4]).encode(y="gain:Q"),
-        base.mark_rule(color=BLUE, strokeWidth=3, opacity=0.45).encode(y=alt.Y("lo:Q", title="Seconds gained (up = faster than the actual stop)"), y2="hi:Q"),
+        base.mark_rule(color=BLUE, strokeWidth=3, opacity=0.45).encode(y=alt.Y("lo:Q", title="Seconds gained"), y2="hi:Q"),
         base.transform_filter("!datum.clear").mark_point(shape="circle", size=80, filled=True, opacity=1, color=BLUE, stroke=back, strokeWidth=1.5).encode(y=y),
         base.transform_filter("datum.clear").mark_point(shape="triangle-up", size=190, filled=True, opacity=1, color=BLUE, stroke=text, strokeWidth=1.5).encode(y=y),
         here.mark_point(shape="diamond", size=170, filled=True, opacity=1, color=text, stroke=back, strokeWidth=1.5).encode(x=x, y=y, tooltip=["name:N"]),
         here.mark_text(dy=-17, color=text, fontWeight="bold", fontSize=13).encode(x=x, y=y, text="name:N"),
-    ).properties(height=360)
+    ).properties(height=330)
 
 
 def by_race(d: pd.DataFrame, unit: str) -> alt.LayerChart:

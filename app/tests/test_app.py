@@ -146,6 +146,42 @@ def test_chart_marks_misses_with_a_shape():
     assert kinds == ["rule", "bar", "bar", "point", "text"] and spec["layer"][4]["mark"]["text"] == charts.MISS
 
 
+def in_order(at) -> list[tuple[str, str]]:
+    """Every element outside the click-to-open boxes, in reading order: its kind and its text."""
+    out = []
+
+    def walk(node):
+        for x in getattr(node, "children", {}).values():
+            if hasattr(x, "children"):
+                if x.type != "expander":
+                    walk(x)
+            else:
+                out.append((x.type, str(getattr(x, "value", "")) if x.type in ("markdown", "caption", "warning", "subheader", "info") else ""))
+    walk(at.main)
+    return out
+
+
+@pytest.mark.parametrize("verdict", ["a", "b", "c"])
+def test_the_answer_and_chart_come_first_then_the_detail(verdict):
+    stop = ANSWERED[ANSWERED["verdict"] == verdict].iloc[0]
+    seen = in_order(open_page("stops", race=int(stop["race_id"]), driver=stop["driver"], lap=int(stop["in_lap"])))
+
+    def at(kind, start=""):
+        return next(i for i, (k, text) in enumerate(seen) if kind in k and text.startswith(start))
+    chart = at("vega_lite_chart")
+    assert at("warning", "**Not confirmed on 2025.**") < at("markdown", "### ") < chart
+    assert chart < at("markdown", "**Caveats on this answer**") and chart < at("markdown", '**"Clearly better"**')
+    assert chart - at("markdown", "### ") <= 3  # only a sentence and the "up is good" line between them
+    if verdict == "c":
+        assert chart < at("markdown", "Another lap would be clearly better under these")
+
+
+def test_replay_says_the_results_are_saved():
+    at = open_page("replay")
+    assert "race simulator" in at.title[0].value
+    assert "saved results from 1,000 simulated runs, and nothing is simulated live" in visible(at)
+
+
 def test_default_shows_answered_stops_only():
     at = open_page("stops")
     assert at.toggle(key="all").value is False

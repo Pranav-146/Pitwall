@@ -9,9 +9,9 @@ from pitwall import display as dp
 d = common.data()
 races = d["races"]
 
-st.title("Pitwall: replaying F1 races")
-st.markdown("Pick a race and a starting point. The simulator plays the rest of the race 1,000 times and shows where each car could have finished, "
-            "next to where it really finished.")
+st.title("Pitwall: F1 race simulator")
+st.markdown("Pick a race and a starting point to see where each car could have finished, and where it really did. "
+            "These are saved results from 1,000 simulated runs, and nothing is simulated live.")
 common.notes(explain=False)  # explained under the first chart, to keep the chart on the first screen
 
 # 2025 first, in calendar order, so the page opens on the first 2025 race
