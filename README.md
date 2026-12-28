@@ -96,6 +96,10 @@ One driver's stop is moved by up to 8 laps and everything else stays as raced.
 - Stops cut short by a red flag, or by the car retiring, were excluded after the first results
   (586 stops, 6.1% clearly better) because those comparisons were invalid.
 
+**Forecast mode** ("what should you expect from here?") isn't built. Its first step, a model of when
+cars stop next, **failed** its check: it beat the simple fixed rule on average (5.7 vs 6.3 laps of
+error) but in only 16 of 30 races, and the rule set beforehand needed 18.
+
 ## Data
 
 OpenF1 for laps, stints, pit stops, weather and race control. Jolpica (the Ergast successor)

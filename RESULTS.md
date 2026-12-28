@@ -1287,3 +1287,42 @@ same compounds and number of stops, when:
 
 These are training-race results, each race simulated without itself. The sanity check looks
 for model faults; it doesn't prove the answers right, since the stops not made can't be seen.
+
+## Phase 2 forecast mode, step 1: the stop model on its own (2026-12-28): FAIL
+
+**Setup:**
+- Question: from the cut, when does each car stop next, and does it stop again?
+- 30 dry training races (no Qatar 2023), cuts at 25% and 50%, 1,000 runs. Everything is fitted
+  leaving one race out. No test races, no 2025 data.
+- Rules, inputs and ridge strength committed before the model was fitted (68a69c4,
+  `notes/phase2_forecast_step1.md`). Scored once.
+- Full report: `notes/phase2_forecast_step1_result.md`.
+
+| Check | Model | Baseline | Difference (SE) | Better in | Result |
+|---|---|---|---|---|---|
+| Next stop, MAE in laps, against A (the plan's fixed rule) | 5.71 | 6.30 | -0.59 (0.25) | **16/30** | **FAIL** (needs 18) |
+| Next stop, MAE in laps, against B (median next stop) | 5.71 | 7.39 | -1.68 (0.47) | 25/30 | pass |
+| Stops again, Brier | 0.131 | 0.163 | -0.033 (0.009) | 28/30 | pass |
+| Next-stop coverage, 50/80/95% | 0.465/0.768/0.933 | | | | pass |
+
+- **It fails on one condition.** Against A, the average gain is more than 2 SE (2.3), but it's better
+  in 16 races and the rule needs 18. A few races with large gains carry the average.
+- **Each cut (information):**
+
+| Cut | Model | A | B | Stops again: model / baseline | Coverage |
+|---|---|---|---|---|---|
+| 25% | 6.59 | 6.81 (16/30) | 9.41 (26/30) | 0.081 / 0.089 (12/30) | 0.456/0.747/0.923 |
+| 50% | 4.76 | 6.00 (21/29) | 4.98 (18/29) | 0.182 / 0.241 (27/30) | 0.473/0.789/0.943 |
+
+- At the 25% cut the model adds little: it isn't shown to beat A, or the plain share of cars that
+  stop again.
+- **Stops per car after the cut** (actual / model / A): 1.26 / 1.29 / 1.22 at 25%, 0.66 / 0.69 / 0.60 at
+  50%.
+- **Share of stops under an SC or VSC** (actual / model): 10.0% / 12.2% at 25%, 5.7% / 14.3% at 50%. The
+  safety cars are simulated at a pooled rate and weren't scored.
+- **Without Mexico 2023:** the same result (15 of 29 against A).
+- **Baselines:** Pranav's 11.3 laps (plain median) and 7.4 (B) reproduce. A is 6.30, against 6.7 for
+  his simplified version.
+- **Checked after the run:** the MAE figures recomputed separately match, and deleting everything after
+  the cut changes none of the 60 race-cut forecasts.
+- Not tuned, not rerun. Step 2 not started.

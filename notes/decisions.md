@@ -719,3 +719,11 @@ Full text in `notes/phase2_stage_c.md`; fixed now and not changed after the firs
 - Inputs and ridge strength are fixed. Nothing is selected.
 - The baselines were run before the commit, the model wasn't.
 - Simulated safety cars are used as an input, because the model needs them. They aren't scored.
+
+## 2026-12-28: Forecast step 1 result: FAIL
+
+- Next stop against the plan's fixed rule: 5.71 vs 6.30 laps, more than 2 SE better, but in 16 of 30
+  races where the rule needs 18. Every other condition passes.
+- **By the rule, the stop model doesn't replace the plan's fixed stop rule.** Nothing tuned or rerun, and
+  step 2 not started. Waiting for Pranav.
+- Still open: whether forecast mode is dropped. It has to be frozen or dropped before any 2025 run.
