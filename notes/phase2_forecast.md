@@ -1,6 +1,7 @@
 # Proposal: forecast mode
 
-Written 2026-12-28. Proposal only: nothing here is built, fitted or scored. The counts below
+Written 2026-12-28. **Status, 2026-12-28: only step 1 is approved. Steps 2 and 3 are still
+a proposal and wait for the step 1 result.** The counts below
 describe training races (the 30 dry ones without Qatar 2023), to show how much data each part
 would have. No test races and no 2025 data were used.
 
@@ -85,16 +86,9 @@ race.
 These become binding once approved and committed, before the first run. Each runs once.
 Training races only: 30 races, cuts at 25% and 50%, 1,000 runs, fixed seeds.
 
-**Step 1: stop model on its own.**
-- Scored on each running car's next stop after the cut.
-- Baseline: the track's median stop lap from the other races (pooled share of distance if there
-  is none).
-- Pass, both needed:
-  - error in the next stop lap (MAE, green stops) lower by more than 2 SE, paired by race, and
-    in at least 18 of 30 races;
-  - the ranges for the next stop lap, over all stops except red-flag ones, cover within ±8/±6/±4
-    points of 50/80/95%.
-- Reported, not scored: number of stops per car, and the share of stops made under an SC or VSC.
+**Step 1: stop model on its own.** Approved and revised on 2026-12-28. The binding rules are in
+`phase2_forecast_step1.md`: two baselines instead of the plain median stop lap, plus a "stops
+again" score.
 
 **Step 2: safety cars.** Calibration only: simulated against actual SC and VSC counts and
 neutralised laps.

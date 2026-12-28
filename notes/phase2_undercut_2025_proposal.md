@@ -16,7 +16,7 @@ same as "shown not to work". One independent sample can settle it.
 ## What's frozen
 
 - **The simulator: the same frozen simulator as the main 2025 holdout**, one fit used for both.
-  Its settings are the stage C ones:
+  Its settings are the stage C ones (confirmed 2026-12-28):
   - the stage B fix components;
   - the stage C draws (lap noise per car by lap, pit residuals by stop number);
   - the base compound settings (m = 1.2, gap 0.10 s/lap per step);

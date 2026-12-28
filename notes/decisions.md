@@ -695,3 +695,27 @@ Full text in `notes/phase2_stage_c.md`; fixed now and not changed after the firs
 - **Stage C is closed.** What it can and can't answer is in README and RESULTS.md.
 - **Forecast mode:** proposal in `notes/phase2_forecast.md`. Nothing built or scored; its rules
   aren't binding until approved.
+
+## 2026-12-28: One simulator for 2025; forecast step 1 approved with a revised check
+
+**Pranav's decisions:**
+1. **The main 2025 holdout uses the stage C draws and base compound settings**, with the original
+   coverage limits (0.42-0.58 for 50% gaps). It's one simulator for the holdout, the undercut check
+   and stage C answers.
+   - Recheck 1 also passes those original limits on its two cuts together (0.569), and at the 50%
+     cut (0.558). **At the 25% cut alone it was 0.581, which misses 0.58.** The holdout rule pools
+     the cuts, so this doesn't change the decision.
+2. **Forecast mode is frozen or dropped before any 2025 run.** If it's frozen, it's checked on 2025
+   too.
+3. **Only step 1 of `phase2_forecast.md` (the stop model) is approved.** Steps 2 and 3 stay a proposal
+   until Pranav has seen the step 1 result.
+4. **The stop model replaces the plan's fixed stop rule only if it passes.**
+
+**Step 1 rules:** `notes/phase2_forecast_step1.md`, committed before the model was fitted.
+- Baselines: the plan's fixed rule (A), and the median next stop after the same cut (B). The plain
+  median stop lap is dropped.
+- "Stops again" is scored too. Cars that retire, or meet a red flag, before a stop are cut off, not
+  counted as choosing not to stop.
+- Inputs and ridge strength are fixed. Nothing is selected.
+- The baselines were run before the commit, the model wasn't.
+- Simulated safety cars are used as an input, because the model needs them. They aren't scored.
