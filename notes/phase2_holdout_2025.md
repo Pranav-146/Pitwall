@@ -196,3 +196,26 @@ It refuses to run if:
 - **OpenF1, per race:** session list, laps, stints, pit stops, race control, weather.
 - **Jolpica, per race:** schedule, results, pit stops, and lap times where a car's last lap is missing.
 - **Manual quarantine rows:** none planned. The file is part of the freeze.
+
+## 11. Amendment, 2026-12-28, before any scoring
+
+**A race is excluded if the safety car was sent through the pit lane after the 25% cut, because those passes
+are logged as pit stops.**
+
+- **When it was found:** by Pranav, reviewing the audit's inputs, after the race list existed (`887201c`) and
+  before anything was simulated or scored.
+- **Why:** hindsight mode replays the logged stops, so it would replay passes that aren't real stops. The audit
+  didn't catch them: it "corrected" the stints around them as `off_by_one`.
+- **Checked on all 22 audited races**, using race control messages and cars logged as stopping on consecutive
+  laps, in both OpenF1 and Jolpica:
+
+| Race | Safety car through the pit lane | Cars with back-to-back stops | Result |
+|---|---|---|---|
+| Canada | lap 67 of 70 | 17 | **Excluded.** 53 of its 82 logged stops are on laps 66-69 |
+| Australia | lap 2 of 57 | 17 | Before the cut, and already quarantined |
+| Azerbaijan | no | 1, on the opening laps | Rule doesn't apply |
+| Las Vegas | no | 1 | Rule doesn't apply; already quarantined |
+| The other 18 | no | 0 | Rule doesn't apply |
+
+- **Effect:** 16 races are scored instead of 17. Only Canada's row in the race list changed. The audit wasn't
+  rerun and no frozen file changed.

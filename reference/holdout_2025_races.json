@@ -122,12 +122,14 @@
    "year": 2025,
    "round": 10,
    "race": "Canadian",
-   "status": "corrected",
-   "reasons": [],
+   "status": "excluded after audit",
+   "reasons": [
+    "all cars were sent through the pit lane behind the safety car on lap 67, after the 25% cut, and those passes are logged as pit stops (protocol amendment, 2026-12-28)"
+   ],
    "corrections": 82,
    "completeness": 1.0,
    "dry": true,
-   "use": true,
+   "use": false,
    "table_sha": "c2fa6875294912b80618b3e4012bb1a314a553a817293c88a80abb07d5135554"
   },
   {

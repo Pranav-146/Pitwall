@@ -782,3 +782,23 @@ Spain stints, Hungary pit stops, Britain results, Las Vegas pit stops. The audit
   error.
 - Nothing was simulated or scored. The race list (`reference/holdout_2025_races.json`) isn't committed: Pranav
   checks it first.
+
+## 2026-12-28: Canada 2025 excluded after the audit, before any scoring
+
+**Pranav's decision:** Canada 2025 comes out of the holdout. The other 16 races stay.
+
+- **Why:** race control sent all cars through the pit lane behind the safety car on lap 67. OpenF1 and Jolpica
+  logged those passes as pit stops (53 of 82 stops are on laps 66-69), and the audit "corrected" them as
+  `off_by_one`. They aren't real stops, and the simulator would replay them.
+- **Rule added to the protocol (section 11):** a race is excluded if the safety car was sent through the pit
+  lane after the 25% cut. It was found by reviewing the audit's inputs, after the race list existed.
+- **Checked on all 22 audited races:** only Canada meets it. Australia had the same on lap 2, before the cut,
+  and is already quarantined.
+- The audit's own list is kept in the history (`887201c`). Only Canada's row changed after it. The audit wasn't
+  rerun and no frozen file changed.
+
+**Known limitation, not fixed:** two races in the fitted data had similar passes: Austria 2023 (lap 2) and
+Qatar 2024 (laps 35-37, plus three cars logged on lap 34).
+- The frozen safety-car pit loss is 4.86 s. Without those laps it's about -4.8 s (Pranav's figure, not
+  recomputed here), so it's poorly determined.
+- **Safety-car answers need this caveat.** Nothing is refitted.
