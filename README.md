@@ -12,7 +12,7 @@ finish gaps. This is **hindsight mode**: it's given the real stops and safety ca
 race forecast.
 
 Phases 0 (data loading, audit, cleaning, train/test split), 1 (tyre degradation model) and 2 (Monte
-Carlo race simulator) are done. Phase 3 (a dashboard) isn't started. See [RESULTS.md](RESULTS.md) for every metric and
+Carlo race simulator) are done. Phase 3 (a [dashboard](#dashboard)) runs locally and isn't published yet. See [RESULTS.md](RESULTS.md) for every metric and
 [notes/](notes/) for data quirks and decisions.
 
 ## Phase 1: tyre degradation model
@@ -193,6 +193,20 @@ OpenF1 is locked during live F1 sessions. Raw pulls are cached in `data/raw/` (g
 so each race needs the API once.
 
 ![Stint pace](figures/phase0_stint_pace_bahrain_2024.png)
+
+## Dashboard
+
+Four pages: race replays, "was it a good lap to stop?", the 2025 results, and method and limits. It reads only the seven
+small files in `app/data/`. Nothing is simulated or downloaded, and it doesn't need the simulator's packages.
+
+```
+python -m venv .venv-app
+.venv-app/Scripts/python -m pip install -r app/requirements-dev.txt
+.venv-app/Scripts/python -m streamlit run app/streamlit_app.py --server.address localhost
+.venv-app/Scripts/python -m pytest app/tests
+```
+
+`scripts/build_app_data.py` rebuilds the files from the saved runs and checks them.
 
 ## Licence
 
