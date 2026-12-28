@@ -3,6 +3,9 @@
 Written 2026-12-23, after the training-race undercut check failed. Proposal only: nothing
 is run, and no 2025 data is loaded (not even to count pairs).
 
+Revised 2026-12-28, still not run: the fitting data now matches the main holdout (all 43 usable
+2023-24 races, for the simulator and both baselines), and the small-sample limit is exact.
+
 ## Why
 
 On 71 training pairs (cut at 25-50% distance, 20 races) the simulator beat the base rate
@@ -12,13 +15,20 @@ same as "shown not to work". One independent sample can settle it.
 
 ## What's frozen
 
-- **The simulator:** the stage C simulator as committed at the time of the 2025 run:
+- **The simulator: the same frozen simulator as the main 2025 holdout**, one fit used for both.
+  Its settings are the stage C ones:
   - the stage B fix components;
   - the stage C draws (lap noise per car by lap, pit residuals by stop number);
   - the base compound settings (m = 1.2, gap 0.10 s/lap per step);
   - 1,000 runs.
-- **Components fitted on all training races** (no 2025 race in any fit), with the variances
-  at each pair's cut set as in stage C (linear in the cut lap between the 25% and 50% values).
+- **Refitted on all 43 usable 2023-24 races** (35 training, 8 test), as already approved for
+  the main holdout. No 2025 race is in any fit.
+  - Settings are fixed; only the fitted values change. The 8 test races add data and aren't used
+    for any choice.
+  - As in training, the tyre model uses all 43, and the other components use the dry ones.
+  - The test-race lap table is rebuilt first with the lap-count correction, as already planned.
+  - The variances at each pair's cut are set as in stage C (linear in the cut lap between the
+    25% and 50% values).
 - No change to the code, components or settings after the first look at any 2025 result.
 - The 2025 audit and Phase 0 cleaning run as already planned for the holdout. The undercut
   check uses its dry races only.
@@ -32,7 +42,9 @@ same as "shown not to work". One independent sample can settle it.
   - success = A ahead at the end of B's out-lap, by lap end times.
 - **Scored:** only pairs whose cut (A's in-lap) is at 25-50% distance. A pair's cut is never
   moved. The other pairs are reported as information only.
-- **Baselines** fitted on the training pairs (25-50%) only:
+- **Baselines** fitted on the eligible pairs from the same 43 races, so both sides use the
+  same data. Eligible means the case definition above, a cut at 25-50%, a dry race, and not
+  Qatar 2023:
   - the base rate;
   - the gap-only logistic regression on A's gap to B.
 - **Score:** Brier per race, averaged over the race's scored pairs.
@@ -57,7 +69,7 @@ same as "shown not to work". One independent sample can settle it.
   - The undercut bias logged on training (simulated P below actual success, early stoppers
     put about +1.45s too far behind) becomes the first item for any later version. It isn't
     fixed on the holdout.
-- **Small sample:** if fewer than about 15 races have a scored pair, the result is reported
+- **Small sample:** if fewer than 15 races have a scored pair, the result is reported
   as underpowered, whatever it is.
   - A pass then reopens answers only with that caveat.
   - A fail counts as a fail.
