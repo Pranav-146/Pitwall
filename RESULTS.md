@@ -1427,3 +1427,22 @@ one excluded by name, four simulated and scored, with the freeze check passing. 
 - No race-cut was dropped and no car was left out.
 
 **The holdout is spent:** no reruns, tuning or refitting on 2025.
+
+## Phase 3: plain coverage of the ranges shown in the dashboard (2026-12-28)
+
+**Setup:** the saved runs only, nothing simulated (`scripts/build_app_data.py --replay`). 31 training races (recheck 1) and the
+16 races of the 2025 holdout, cuts at 25% and 50%.
+
+Positions are whole numbers, so a shown 50% range holds more than 50% of the simulated results. The published coverage
+corrects for that with a random draw for results on the edge of a range. Plain coverage counts them as inside.
+
+| Finishing position | Published 50/80/95% | Plain, as shown |
+|---|---|---|
+| Training (1,158) | 0.538 / 0.827 / 0.971 | 0.699 / 0.886 / 0.998 |
+| 2025 (598) | 0.574 / 0.848 / 0.965 | 0.734 / 0.908 / 0.995 |
+
+- Finish gaps aren't whole numbers, so both figures are the same.
+- **The published figures stay the result.** The plain ones only describe what a reader sees in the chart.
+- **Found while building:** the scoring doesn't count the status "Withdrew" as a retirement. It affects one car in one training
+  race-cut: Alonso, Mexico City 2023, 50% cut, placed 16th instead of 18th, which moves two others back a place. No 2025 car is
+  affected. The scoring is frozen and wasn't changed.

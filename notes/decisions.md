@@ -823,3 +823,16 @@ Qatar 2024 (laps 35-37, plus three cars logged on lap 34).
 - 1 stop or 2, compound choice, wet races, rivals' reactions.
 
 **Next:** a Phase 3 proposal. Nothing is built until Pranav approves it.
+
+## 2026-12-28: Phase 3 approved, built in stages
+
+**Pranav's decisions:**
+- **Four pages:** replay explorer (landing page), "Was it a good lap to stop?", the 2025 results, method and limits.
+- **The replay page uses saved runs only** (recheck 1 and the 2025 result). Showing saved 2025 runs is allowed, rerunning them isn't.
+- **Stop answers:** the 41 allowed ones, training races only.
+- Nothing is simulated live. No RL.
+- **Exception to "never commit data":** the seven files listed in `src/pitwall/display.py`, in `app/data/` only, under 1 MB together.
+- **Licences:** MIT for code, CC BY-NC-SA 4.0 for derived data (`DATA_NOTICE.md`).
+
+**Stage 1:** `scripts/build_app_data.py` writes the files and checks them. All 41 stop answers match the saved verdicts and best
+gains.

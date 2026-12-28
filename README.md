@@ -47,8 +47,9 @@ on pre-race degradation.
 
 ## Phase 2: the 2025 holdout
 
-The simulator was fitted on 2023-24, frozen, and scored once on 2025. The rules were fixed before
-any 2025 data was loaded.
+The simulator was fitted on 2023-24, frozen, and scored once on 2025. The scoring rules and limits were
+fixed before any 2025 data was loaded. One rule about which races to use, the one that removed Canada, was
+added later: after the data audit and before scoring.
 
 **Result: INCONCLUSIVE, so not confirmed on 2025.** The rule it missed is finish-gap coverage, at the
 80% level. INCONCLUSIVE means the limit was missed, and 16 races are too few to say whether the
@@ -80,7 +81,8 @@ ranges are really outside it.
 **It can answer** "was lap X a good lap to stop?", in hindsight, with the same compounds and number of
 stops. These limits all apply:
 - **Cuts at 25-50% of the race only.** Starting later failed its check on training races.
-- **Clear air only:** no car on the same lap within 3 seconds. That's 41 of the 551 stops tested.
+- **Clear air only:** no car on the same lap within 3 seconds. That's 41 of the 551 stops tested. Even then, 28
+  of the 41 had lapped cars nearby, which the simulator doesn't model.
 - **Safety-car answers carry a caveat.** The time lost stopping under a safety car is poorly determined: the
   model uses 4.9 s, but it would be about −4.8 s without the laps in two races where cars were sent
   through the pit lane.
@@ -191,3 +193,10 @@ OpenF1 is locked during live F1 sessions. Raw pulls are cached in `data/raw/` (g
 so each race needs the API once.
 
 ![Stint pace](figures/phase0_stint_pace_bahrain_2024.png)
+
+## Licence
+
+The code is under the [MIT licence](LICENSE). The derived data is under CC BY-NC-SA 4.0. The data comes from OpenF1 and
+Jolpica: see the [data notice](DATA_NOTICE.md) for credits, terms and what was changed.
+
+Pitwall is unofficial and is not associated with Formula 1.

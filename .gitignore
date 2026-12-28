@@ -1,10 +1,21 @@
 # Data / FastF1 cache
 data/
+# ...except these small derived files for the dashboard, by name (under 1 MB in total)
+!app/data/
+app/data/*
+!app/data/races.csv
+!app/data/replay.csv
+!app/data/coverage.csv
+!app/data/stops.csv
+!app/data/stop_gains.csv
+!app/data/rules.csv
+!app/data/results_2025_by_race.csv
 cache/
 .fastf1-cache/
 
 # Python
 .venv/
+.venv-app/
 __pycache__/
 *.py[cod]
 *.egg-info/
