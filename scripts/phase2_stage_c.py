@@ -316,6 +316,8 @@ def eligible_stops():
                 last = last_lap(T, cut, total)
                 if car not in running or a + 1 > last:
                     continue
+                if sg.cut_short(held, car, cut, T):  # added 2026-12-28, after the sanity run (decisions.md)
+                    continue
                 opts = sg.options(held, car, a, T, longest, cut, last)
                 if a not in opts or len(opts) < 2:
                     continue

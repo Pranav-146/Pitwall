@@ -214,7 +214,13 @@ Kept as proposed, with the case definition reproduced exactly.
   - the car running at the cut;
   - no red flag before the out-lap;
   - the actual stop feasible and at least one other option.
-  - Counted before running: **586 stops in 30 races** (the same 586 with the 25-50% range;
+  - **Added 2026-12-28, after seeing the sanity results** (decisions.md): the comparison must
+    run to the real finish.
+    - No red flag from the cut on, so the replay reaches the official finish.
+    - The car was still running at the end, on the lead lap or lapped: it completed the
+      official distance, or its last timed lap ended at or after the winner's finish. Decided
+      from lap times, not from the result status.
+  - Counted before running, without the 2026-12-28 rule: **586 stops in 30 races** (the same 586 with the 25-50% range;
     131 now start from an earlier cut). 218 more green stops are before 25%
     distance and get no answer.
 - Each runs through the full simulator (base, the six required settings and fuel-only). Each

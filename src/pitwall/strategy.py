@@ -149,6 +149,33 @@ def stop_cut(total: int, in_lap: int, cut_range: tuple[float, float] | None = No
     return int(min(max(in_lap - WINDOW, lo), hi))
 
 
+def ran_to_the_end(laps: pd.DataFrame, car: int) -> bool:
+    """Was `car` still running at the end of the race, on the lead lap or lapped? True if it
+    completed the official distance, or if its last timed lap ended at or after the moment the
+    first car completed the distance (a lapped car taking the flag). Decided from lap times, never
+    from the result status: a car classified "Lapped" may have retired (Norris, Austria 2024),
+    and a disqualified car may have run to the flag."""
+    total = int(laps["TotalLaps"].iloc[0])
+    end = laps["LapStart"] + pd.to_timedelta(laps["LapTimeSeconds"], unit="s")
+    own = end[laps["DriverNumber"] == car].dropna()
+    if not len(own):
+        return False
+    if laps.loc[own.index, "LapNumber"].max() >= total:
+        return True
+    flag = end[laps["LapNumber"] == total].min()
+    return bool(pd.notna(flag) and own.max() >= flag)
+
+
+def cut_short(laps: pd.DataFrame, car: int, cut: int, timeline: pd.Series) -> str | None:
+    """Why a comparison from `cut` can't run to the real finish, or None if it can (eligibility
+    rule of 2026-12-28, added after the sanity results). "red flag": the replay stops at the lap
+    before a red flag. "not running at the end": `replay._plan` would extend the car's last
+    stint over laps it never drove."""
+    if any(timeline.get(lap) == "RED" for lap in timeline.index if lap >= cut):
+        return "red flag"
+    return None if ran_to_the_end(laps, car) else "not running at the end"
+
+
 def clear_air(laps: pd.DataFrame, car: int, opts: list[int]) -> bool:
     """Section 5's fallback: no car on the same lap within CLEAR_AIR seconds ahead or behind
     `car` at the start of any lap from the first to the last option (actual lap starts). Cars a

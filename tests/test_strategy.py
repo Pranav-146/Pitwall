@@ -206,6 +206,51 @@ def test_lapped_traffic_is_flagged_not_counted_as_dirty_air(setup):
     assert sg.clear_air(laps, CAR, [10, 12]) and sg.lapped_near(laps, CAR, [10, 12])
 
 
+def with_clock(held):
+    """The synthetic race with lap starts that add up from its lap times (car 1 is the fastest)."""
+    laps = held.sort_values(["DriverNumber", "LapNumber"]).copy()
+    before = laps.groupby("DriverNumber")["LapTimeSeconds"].cumsum() - laps["LapTimeSeconds"]
+    laps["LapStart"] = pd.Timestamp("2024-01-01", tz="UTC") + pd.to_timedelta(before, unit="s")
+    return laps
+
+
+def test_a_red_flag_after_the_cut_makes_a_stop_ineligible(setup):
+    _, held, _, _ = setup
+    laps, tl = with_clock(held), green_timeline()
+    assert sg.cut_short(laps, CAR, 6, tl) is None
+    tl.loc[33] = "RED"
+    assert sg.cut_short(laps, CAR, 6, tl) == "red flag"
+    early = green_timeline()
+    early.loc[2] = "RED"  # before the cut: the replay still reaches the finish
+    assert sg.cut_short(laps, CAR, 6, early) is None
+
+
+def test_a_car_that_did_not_reach_the_flag_is_ineligible(setup):
+    _, held, _, _ = setup
+    laps, tl = with_clock(held), green_timeline()
+    retired = laps[~((laps["DriverNumber"] == CAR) & (laps["LapNumber"] > 38))]
+    assert not sg.ran_to_the_end(retired, CAR)
+    assert sg.cut_short(retired, CAR, 6, tl) == "not running at the end"
+    # The plan really does invent the missing laps, which is why the stop can't be compared.
+    assert rp._plan(retired, 6, [CAR])["LapNumber"].max() == 50
+    # An untimed last lap (parked on track) doesn't count as finishing.
+    parked = laps.copy()
+    parked.loc[(parked["DriverNumber"] == CAR) & (parked["LapNumber"] >= 50), "LapTimeSeconds"] = np.nan
+    assert not sg.ran_to_the_end(parked, CAR)
+
+
+def test_a_lapped_car_that_took_the_flag_is_eligible(setup):
+    _, held, _, _ = setup
+    laps, tl = held.copy(), green_timeline()
+    slow = laps["DriverNumber"] == 2
+    laps.loc[slow, "LapTimeSeconds"] += 3.0  # 150s over the race: more than a lap down
+    laps = with_clock(laps)
+    laps = laps[~((laps["DriverNumber"] == 2) & (laps["LapNumber"] == 50))]
+    assert sg.ran_to_the_end(laps, 2) and sg.cut_short(laps, 2, 6, tl) is None
+    # The same car stopping three laps earlier did not take the flag, whatever its status says.
+    assert not sg.ran_to_the_end(laps[~((laps["DriverNumber"] == 2) & (laps["LapNumber"] > 46))], 2)
+
+
 def test_p_time_counts_only_faster_finishes():
     base = {"final": np.array([[100.0], [100.0], [np.inf]]), "retired": np.array([[np.inf], [np.inf], [30.0]]),
             "ret_clock": np.array([[np.nan], [np.nan], [50.0]])}

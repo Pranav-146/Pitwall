@@ -647,3 +647,30 @@ Full text in `notes/phase2_stage_c.md`; fixed now and not changed after the firs
   a there is 43% against 5.2% elsewhere, and the class-a example (Leclerc) is that artifact.
   Waiting for Pranav's decision on whether to exclude stops whose comparison is cut short by
   a red flag (that would change a committed rule).
+
+## 2026-12-28: Stage C eligibility: the comparison must run to the real finish
+
+- **Pranav's decision.** Two exclusions, on top of the committed eligibility rules. A stop is
+  eligible only if:
+  - **the replay runs to the official finish:** no red flag from the cut on;
+  - **the car was still running at the end**, on the lead lap or lapped.
+- **Both were added after seeing the sanity results**, and expected counts were known when the
+  rule was written. The reason is that the comparisons were invalid, not that the verdicts
+  looked wrong:
+  - After a red flag the replay stops at the lap before it, so the rest of the race never
+    counts (Mexico 2023, already logged).
+  - `replay._plan` extends a retired car's last stint to the flag, so the comparison uses laps
+    that never happened. Example: Albon, Imola 2024, retired on lap 51 of 63. This second case
+    was missed in the 2026-12-23 log.
+- **How "still running" is decided:** from lap times only, never from the result status. The
+  car completed the official distance, or its last timed lap ended at or after the moment the
+  winner finished. Status isn't enough either way:
+  - Norris, Austria 2024, is classified "Lapped" but stopped on lap 64 of 71: out.
+  - Leclerc and Hamilton, USA 2023, were disqualified but ran to the flag: in.
+- **Not changed:** options, settings, verdicts, the 25% stop rule and the example rule. The
+  saved sanity results are filtered, not rerun or overwritten. The original 586-stop numbers
+  stay next to the new ones.
+- **What the rule leaves in:** a lapped car's plan is still extended by the one or more laps it
+  was down, on its last set. That's the same car still racing, so it stays eligible, but its
+  finish time includes laps it didn't drive.
+- Code: `strategy.cut_short`, `strategy.ran_to_the_end` (tested), used in `eligible_stops`.
