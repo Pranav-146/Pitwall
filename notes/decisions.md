@@ -727,3 +727,23 @@ Full text in `notes/phase2_stage_c.md`; fixed now and not changed after the firs
 - **By the rule, the stop model doesn't replace the plan's fixed stop rule.** Nothing tuned or rerun, and
   step 2 not started. Waiting for Pranav.
 - Still open: whether forecast mode is dropped. It has to be frozen or dropped before any 2025 run.
+
+## 2026-12-28: Forecast mode dropped for v1; 2025 holdout protocol written
+
+**Pranav's decisions:**
+1. **Forecast mode is dropped for v1.** Step 1 failed its rule and got its one attempt. Not tuned, step 2
+   not started. The code (`src/pitwall/stops.py`), tests and result stay.
+2. The 0.581 at the 25% cut (recheck 1, 50% gaps) is confirmed.
+3. The 2025 holdout is prepared without loading any 2025 data. Original limits kept, results described as
+   PASS / FAIL / INCONCLUSIVE, undercut answers open only on a PASS.
+
+**Protocol:** `notes/phase2_holdout_2025.md`, waiting for approval. Choices made in writing it:
+- **Completeness rule (needs Pranav's OK):** a race with lap rows for under 95% of the official car-laps is
+  quarantined. The frozen audit doesn't check for missing laps: with the first 45% of laps removed it
+  quarantined 0 of 9 races. The 43 usable races are all at 99.3% or more.
+- "Better than" has two parts (size, share of races), each with its own label. The combined label is FAIL if
+  any part fails, otherwise INCONCLUSIVE if any part is.
+- Past errors now include the 8 test races, from left-out fits. They're stored without being shown or compared.
+- The carry-forward comparison is reported outside "all rules together".
+- Pass chances: Pranav's 0.42 (gap coverage) and 0.27 (all rules) come out as 0.50 and 0.32 with 20,000
+  resamples.

@@ -6,6 +6,9 @@ is run, and no 2025 data is loaded (not even to count pairs).
 Revised 2026-12-28, still not run: the fitting data now matches the main holdout (all 43 usable
 2023-24 races, for the simulator and both baselines), and the small-sample limit is exact.
 
+**2026-12-28: now covered by `phase2_holdout_2025.md`**, which adds the PASS / FAIL / INCONCLUSIVE wording. Anything but a
+pass keeps undercut answers closed.
+
 ## Why
 
 On 71 training pairs (cut at 25-50% distance, 20 races) the simulator beat the base rate

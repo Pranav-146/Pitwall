@@ -45,10 +45,10 @@ MARGINS = {0.5: 0.08, 0.8: 0.06, 0.95: 0.04}
 
 # --- Folds ----------------------------------------------------------------------------------
 
-def build_folds(table):
+def build_folds(table, races=None):
     dry, timelines, periods = a2f.setup(table)
     folds = {}
-    for race in sorted(dry["RaceId"].unique()):
+    for race in sorted(dry["RaceId"].unique()) if races is None else races:
         model, comps, traffic = a2f.fold(table, dry, timelines, periods, race)
         held = dry[dry["RaceId"] == race]
         stops, _ = rp.stop_losses(held, {race: timelines[race]})
@@ -113,11 +113,11 @@ def post_design(held, inp, costs, cut):
             "names": use.groupby("DriverNumber")["Driver"].first()}
 
 
-def measure_pace(table, folds, timelines, periods):
+def measure_pace(table, folds, timelines, periods, only=None):
     """Per training race-cut, with that race's own fold: actual post-cut driver effects d and
     slope, and their noise-only variances; each car's pre-cut error v_pre."""
     drivers, races, designs = [], [], {}
-    for race in sorted(folds):
+    for race in sorted(folds) if only is None else only:
         f = folds[race]
         held = table[table["RaceId"] == race]
         pool = pool_for(folds, race)
@@ -621,14 +621,14 @@ SHIFT_DIAG = DATA / "phase2_stage_b_shift_diagnostic.parquet"
 NO_PASSING = tuple(c for c in mc.COMPONENTS if c != "passing")
 
 
-def fix_inputs(table, chk):
+def fix_inputs(table, chk, loaded=None, only=None):
     """Per training race-cut (its own fold): every car's pre-cut offset (centred over the cars at
     the cut), v_pre, and s2_j = variance of the offsets minus mean v_pre. Per race: the error in
     its median green pit loss against the fold's track median, and stop losses centred on the
     race median."""
-    folds, timelines, periods = load_folds(table)
+    folds, timelines, periods = loaded or load_folds(table)
     offs, s2, pit_err, pit_res = [], [], [], []
-    for race in sorted(folds):
+    for race in sorted(folds) if only is None else only:
         f = folds[race]
         held = table[table["RaceId"] == race]
         for frac in ev.CUTS:

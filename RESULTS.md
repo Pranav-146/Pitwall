@@ -1326,3 +1326,33 @@ for model faults; it doesn't prove the answers right, since the stops not made c
 - **Checked after the run:** the MAE figures recomputed separately match, and deleting everything after
   the cut changes none of the 60 race-cut forecasts.
 - Not tuned, not rerun. Step 2 not started.
+
+## Phase 2: preparing the 2025 holdout (2026-12-28), no 2025 data loaded
+
+**Setup:** saved recheck 1 runs (31 dry training races, cuts at 25% and 50%, 1,000 runs, each race simulated
+without itself). Nothing rerun. Full tables: `notes/phase2_holdout_2025_training.md`. Protocol:
+`notes/phase2_holdout_2025.md`.
+
+**The simulator against carrying the cut forward, plus past errors:**
+
+| | Simulator | Carry-forward + past errors | Difference (95% interval) | 2 SE | Better in | Result |
+|---|---|---|---|---|---|---|
+| Positions (RPS) | 0.0688 | 0.0941 | -0.0254 (-0.0310 to -0.0197) | 0.0055 | 30/31 | PASS |
+| Finish gaps (CRPS, s) | 9.23 | 12.37 | -3.15 (-5.90 to -0.40) | 2.69 | 26/31 | PASS |
+
+**Expected chance of a PASS on 2025** (20,000 resamples of whole training races):
+
+| | 20 races | 15 races |
+|---|---|---|
+| Position coverage | 0.91 | 0.86 |
+| Finish-gap coverage | 0.50 | 0.45 |
+| Finish gaps against A2 + past errors | 0.66 | 0.48 |
+| All rules together | 0.32 | 0.20 |
+| Undercut check | 0.30 | 0.21 |
+
+Most of the rest is INCONCLUSIVE; a FAIL of all rules together has a chance of 0.02-0.03.
+
+**Refit on the 43 usable races** (39 dry), settings frozen: fuel 3.68s per race, driver pace SD 0.248s / 0.240s
+(25% / 50% cut), race slope SD 0.027 / 0.022, retirement rate 1.56 per 1,000 laps, 88 undercut pairs. Nothing
+was scored on the 8 test races. The same code on the 35 training races reproduces the saved stage B and
+stage C numbers.

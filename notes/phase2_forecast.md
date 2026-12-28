@@ -1,7 +1,7 @@
 # Proposal: forecast mode
 
 Written 2026-12-28. **Status, 2026-12-28: step 1 was run once and FAILED
-(`phase2_forecast_step1_result.md`). Steps 2 and 3 are a proposal only and haven't started.** The counts below
+(`phase2_forecast_step1_result.md`). Forecast mode is dropped for v1 (Pranav, 2026-12-28); steps 2 and 3 won't be built.** The counts below
 describe training races (the 30 dry ones without Qatar 2023), to show how much data each part
 would have. No test races and no 2025 data were used.
 
