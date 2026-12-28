@@ -850,7 +850,7 @@ every push updates it. Pranav's reviewer tested the live site. The phone, light/
 
 v1 is complete: the audited data, the tyre model, the simulator, the one-time 2025 test (INCONCLUSIVE, not confirmed on 2025),
 the live dashboard and the demo video. The video is hosted on GitHub, not stored in the repo:
-https://github.com/user-attachments/assets/da55ee62-76bd-49c8-ac80-35d4c94da232
+https://github.com/user-attachments/assets/d2b66c1a-51c0-4a64-a796-866786e30f2b
 
 **Not in v1:**
 - forecasts;

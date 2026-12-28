@@ -29,9 +29,9 @@ More detail: [the 2025 test](#phase-2-the-2025-holdout) · [what it can and can'
 
 ## Demo
 
-https://github.com/user-attachments/assets/da55ee62-76bd-49c8-ac80-35d4c94da232
+https://github.com/user-attachments/assets/d2b66c1a-51c0-4a64-a796-866786e30f2b
 
-A 97-second silent, captioned video, recorded against the app running locally: a 2025 race replay with one miss, a stop with no
+A 94-second silent, captioned video, recorded against the app running locally: a 2025 race replay with one miss, a stop with no
 clear best, a stop it won't answer, and the 2025 result (INCONCLUSIVE).
 
 ---

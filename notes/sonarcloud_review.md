@@ -5,8 +5,10 @@ The 43 open findings on SonarCloud on 2026-12-28, for commit `9316679`. Line num
 - **3 fixed in code:** S930 in `scripts/audit_races.py:54` and `scripts/report_flags.py:80` (one `pd.set_option` call per option), and
   S3699 in `scripts/phase1_report.py:199` (`main()` without `sys.exit`).
 - **40 left as they are**, listed below with a suggested status. 18 are in frozen files, which can't be edited.
-- **None is a real bug.** Statuses are suggestions: nothing was changed on SonarCloud, no suppressions or exclusions were added, and the
-  quality gate is unchanged.
+- **None is a real bug.** No suppressions or exclusions were added, and the quality gate's settings are unchanged.
+- **Marked on SonarCloud on 2026-12-28:** Pranav marked all 43 open findings as Accepted, in one bulk change. That includes:
+  - the 8 suggested below as "False positive". Those reasons still stand, and the suggested statuses are kept as they were;
+  - the 3 fixed in code, which should show as Fixed after the next scan.
 
 | Rule | Findings | Suggested |
 |---|---|---|
