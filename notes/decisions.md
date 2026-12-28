@@ -747,3 +747,6 @@ Full text in `notes/phase2_stage_c.md`; fixed now and not changed after the firs
 - The carry-forward comparison is reported outside "all rules together".
 - Pass chances: Pranav's 0.42 (gap coverage) and 0.27 (all rules) come out as 0.50 and 0.32 with 20,000
   resamples.
+- **Frozen:** model, code, settings and library versions in `reference/holdout_2025_frozen.json`. The model file is
+  local only (`data/processed/holdout_2025_frozen.pkl`). Any later code change under `src/pitwall/` makes the script
+  refuse, and needs a new freeze before the race list exists.

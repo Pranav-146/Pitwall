@@ -1356,3 +1356,8 @@ Most of the rest is INCONCLUSIVE; a FAIL of all rules together has a chance of 0
 (25% / 50% cut), race slope SD 0.027 / 0.022, retirement rate 1.56 per 1,000 laps, 88 undercut pairs. Nothing
 was scored on the 8 test races. The same code on the 35 training races reproduces the saved stage B and
 stage C numbers.
+
+**Dry run of the holdout script** (seven training races, after the freeze was committed): one quarantined, one wet,
+one excluded by name, four simulated and scored, with the freeze check passing. The report is
+`notes/phase2_holdout_2025_dryrun.md`. **Its numbers aren't a result:** the frozen model was fitted on those races.
+`--audit` and `--score` both refuse, because no approval is committed.
