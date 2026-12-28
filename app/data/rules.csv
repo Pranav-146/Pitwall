@@ -1,0 +1,17 @@
+set,group,quantity,claim,baseline,simulator_score,baseline_score,difference,low,high,better_in,races,result
+training,main,Positions,better,single replay,0.0688,0.0981,-0.0293,-0.037,-0.0216,30,31,PASS
+training,main,Positions,no worse,single replay + past errors,0.0688,0.0744,-0.0056,-0.0099,-0.0013,21,31,PASS
+training,carry-forward,Positions,better,carry-forward + past errors,0.0688,0.0941,-0.0254,-0.031,-0.0197,30,31,PASS
+training,main,Finish gaps,better,single replay,9.2251,12.5195,-3.2944,-4.34,-2.2488,31,31,PASS
+training,main,Finish gaps,no worse,single replay + past errors,9.2251,9.6982,-0.4731,-1.1754,0.2292,19,31,PASS
+training,carry-forward,Finish gaps,better,carry-forward + past errors,9.2251,12.3706,-3.1455,-5.8958,-0.3952,26,31,PASS
+2025 holdout,main,Positions,better,single replay,0.0735,0.1047,-0.0312,-0.0425,-0.0199,15,16,PASS
+2025 holdout,main,Positions,no worse,single replay + past errors,0.0735,0.081,-0.0075,-0.0136,-0.0014,13,16,PASS
+2025 holdout,carry-forward,Positions,better,carry-forward + past errors,0.0735,0.1072,-0.0337,-0.0449,-0.0225,15,16,PASS
+2025 holdout,main,Finish gaps,better,single replay,8.9316,12.6102,-3.6786,-5.2617,-2.0955,14,16,PASS
+2025 holdout,main,Finish gaps,no worse,single replay + past errors,8.9316,9.8201,-0.8885,-2.0612,0.2843,11,16,PASS
+2025 holdout,carry-forward,Finish gaps,better,carry-forward + past errors,8.9316,13.8483,-4.9167,-7.8107,-2.0228,15,16,PASS
+2025 holdout,undercut,Undercut,better,base rate,0.2141,0.2602,-0.0462,-0.1064,0.0141,9,15,INCONCLUSIVE
+2025 holdout,undercut,Undercut,no worse,gap-only,0.2141,0.2465,-0.0324,-0.122,0.0572,7,15,INCONCLUSIVE
+training,undercut,Undercut,better,base rate,0.1567,0.2438,-0.0871,-0.1221,-0.0521,17,20,PASS
+training,undercut,Undercut,no worse,gap-only,0.1567,0.2054,-0.0487,-0.1102,0.0127,13,20,FAIL

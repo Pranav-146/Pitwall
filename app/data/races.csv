@@ -1,0 +1,48 @@
+race_id,set,year,round,race,laps,cut25_lap,cut50_lap,end25_lap,end50_lap
+202301,training,2023,1,Bahrain,57,15,29,57,57
+202302,training,2023,2,Saudi Arabian,50,13,25,50,50
+202304,training,2023,4,Azerbaijan,51,13,26,51,51
+202305,training,2023,5,Miami,57,15,29,57,57
+202307,training,2023,7,Spanish,66,17,33,66,66
+202309,training,2023,9,Austrian,71,18,36,71,71
+202310,training,2023,10,British,52,13,26,52,52
+202311,training,2023,11,Hungarian,70,18,35,70,70
+202312,training,2023,12,Belgian,44,11,22,44,44
+202314,training,2023,14,Italian,51,13,26,51,51
+202315,training,2023,15,Singapore,62,16,31,62,62
+202316,training,2023,16,Japanese,53,14,27,53,53
+202317,training,2023,17,Qatar,57,15,29,57,57
+202318,training,2023,18,United States,56,14,28,56,56
+202319,training,2023,19,Mexico City,71,18,36,32,71
+202320,training,2023,20,São Paulo,71,18,36,71,71
+202321,training,2023,21,Las Vegas,50,13,25,50,50
+202322,training,2023,22,Abu Dhabi,58,15,29,58,58
+202401,training,2024,1,Bahrain,57,15,29,57,57
+202402,training,2024,2,Saudi Arabian,50,13,25,50,50
+202403,training,2024,3,Australian,58,15,29,58,58
+202404,training,2024,4,Japanese,53,14,27,53,53
+202405,training,2024,5,Chinese,56,14,28,56,56
+202406,training,2024,6,Miami,57,15,29,57,57
+202407,training,2024,7,Emilia Romagna,63,16,32,63,63
+202408,training,2024,8,Monaco,78,20,39,78,78
+202410,training,2024,10,Spanish,66,17,33,66,66
+202411,training,2024,11,Austrian,71,18,36,71,71
+202413,training,2024,13,Hungarian,70,18,35,70,70
+202414,training,2024,14,Belgian,44,11,22,44,44
+202415,training,2024,15,Dutch,72,18,36,72,72
+202502,2025 holdout,2025,2,Chinese,56,14,28,56,56
+202503,2025 holdout,2025,3,Japanese,53,14,27,53,53
+202504,2025 holdout,2025,4,Bahrain,57,15,29,57,57
+202505,2025 holdout,2025,5,Saudi Arabian,50,13,25,50,50
+202507,2025 holdout,2025,7,Emilia Romagna,63,16,32,63,63
+202509,2025 holdout,2025,9,Spanish,66,17,33,66,66
+202511,2025 holdout,2025,11,Austrian,70,18,35,70,70
+202514,2025 holdout,2025,14,Hungarian,70,18,35,70,70
+202515,2025 holdout,2025,15,Dutch,72,18,36,72,72
+202516,2025 holdout,2025,16,Italian,53,14,27,53,53
+202517,2025 holdout,2025,17,Azerbaijan,51,13,26,51,51
+202518,2025 holdout,2025,18,Singapore,62,16,31,62,62
+202519,2025 holdout,2025,19,United States,56,14,28,56,56
+202520,2025 holdout,2025,20,Mexico City,71,18,36,71,71
+202521,2025 holdout,2025,21,São Paulo,71,18,36,71,71
+202524,2025 holdout,2025,24,Abu Dhabi,58,15,29,58,58
