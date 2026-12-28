@@ -6,10 +6,10 @@ import streamlit as st
 from pitwall import display as dp
 
 LEFT_OUT = [
-    ("Australia", "Faulty data: tyre stints don't match the pit stops"), ("Belgium", "Faulty data: tyre stints don't match the pit stops"),
-    ("Las Vegas", "Faulty data: tyre stints don't match the pit stops"), ("Miami", "Faulty data: only 55.5% of the laps are there"), ("Britain", "Wet race"),
+    ("Australian", "Faulty data: tyre stints don't match the pit stops"), ("Belgian", "Faulty data: tyre stints don't match the pit stops"),
+    ("Las Vegas", "Faulty data: tyre stints don't match the pit stops"), ("Miami", "Faulty data: only 55.5% of the laps are there"), ("British", "Wet race"),
     ("Monaco", "Special tyre rules: three sets required"), ("Qatar", "Special tyre rules: 25-lap limit per set"),
-    ("Canada", "Removed after the data check but before scoring: all cars drove through the pit lane behind the safety car, and those passes are logged as stops"),
+    ("Canadian", "Removed after the data check but before scoring: all cars drove through the pit lane behind the safety car, and those passes are logged as stops"),
 ]
 d = common.data()
 rules, cov, by = d["rules"], d["coverage"], d["results_2025_by_race"]
@@ -94,7 +94,7 @@ bases = {"single_replay": "A single replay", "replay_past_errors": "A single rep
 which = b.selectbox("Compared with", list(bases), format_func=bases.get, key="baseline")
 t = by[by["quantity"] == ("position" if q == "Positions" else "finish gap")].groupby("race_id")[["simulator", which]].mean().rename(columns={which: "other"}).reset_index()
 t["diff"] = t["simulator"] - t["other"]
-t["name"] = t["race_id"].map(d["races"].set_index("race_id")["race"])
+t["name"] = t["race_id"].map(d["races"].set_index("race_id")["race"]).map(common.gp)
 t["lost"] = t["diff"] >= 0
 t["label"] = [n + (f" {charts.MISS}" if x else "") for n, x in zip(t["name"], t["lost"])]
 lost = ", ".join(t.loc[t["lost"], "name"])
@@ -106,6 +106,6 @@ with st.expander("The numbers"):
     st.caption("Averages of the 25% and 50% cuts.")
 
 st.header("The 8 races left out")
-st.markdown("\n".join(["| Race | Why |", "|---|---|"] + [f"| {r} | {w} |" for r, w in LEFT_OUT]))
-st.markdown("The rule that removed Canada was added after the data check and before scoring. 2025 is now used up: the simulator won't be tuned or rerun on it.")
+st.markdown("\n".join(["| Race | Why |", "|---|---|"] + [f"| {common.gp(r)} | {w} |" for r, w in LEFT_OUT]))
+st.markdown("The rule that removed the Canadian GP was added after the data check and before scoring. 2025 is now used up: the simulator won't be tuned or rerun on it.")
 common.footer()

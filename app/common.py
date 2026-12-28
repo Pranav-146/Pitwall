@@ -21,10 +21,27 @@ def data() -> dict[str, pd.DataFrame]:
     return d
 
 
-def notes():
+def compact():
+    """Less empty space than Streamlit's default, so the first chart starts on a laptop screen. Looks only."""
+    st.html("""<style>
+    [data-testid="stMainBlockContainer"] {padding-top: 3.6rem; padding-bottom: 2rem;}
+    [data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] {gap: 0.6rem;}
+    [data-testid="stMainBlockContainer"] h1 {font-size: 1.9rem; padding: 0.3rem 0;}
+    [data-testid="stMainBlockContainer"] h2 {font-size: 1.6rem; padding: 0.6rem 0 0.7rem;}
+    [data-testid="stMainBlockContainer"] h3 {font-size: 1.3rem; padding: 0.3rem 0 0.6rem;}
+    [data-testid="stAlertContainer"] {padding: 0.5rem 0.9rem;}
+    </style>""")
+
+
+def notes(explain: bool = True):
     """The two notes that go with every simulator answer. Short and visible, details one click away."""
     st.warning("**Not confirmed on 2025.** The 80% finish-gap ranges held 86.8% of real gaps, over the 86% limit. Overall result: INCONCLUSIVE.  \n"
                "**Hindsight mode.** The simulator is given the real stops and safety cars. This is not a race forecast.", icon="⚠️")
+    if explain:
+        explain_notes()
+
+
+def explain_notes():
     with st.expander("What do these notes mean?"):
         st.markdown(
             "- **Hindsight:** the simulator already knows when every car stopped and when the safety cars came out. It only works out how the race "
@@ -40,8 +57,13 @@ def footer():
                "Derived data: CC BY-NC-SA 4.0. Code: MIT. See Method and limits.")
 
 
+def gp(name: str) -> str:
+    """The full name of a race: the files hold "Saudi Arabian", pages say "Saudi Arabian GP"."""
+    return f"{name} GP"
+
+
 def race_name(row) -> str:
-    return f"{row['race']} GP {row['year']}"
+    return f"{gp(row['race'])} {row['year']}"
 
 
 def race_labels(races: pd.DataFrame) -> dict[int, str]:

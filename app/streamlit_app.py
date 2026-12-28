@@ -11,9 +11,11 @@ for folder in (APP, APP.parent / "src"):
     if str(folder) not in sys.path:
         sys.path.insert(0, str(folder))
 
+import common  # noqa: E402
 import streamlit as st  # noqa: E402
 
 st.set_page_config(page_title="Pitwall", page_icon="🏁", layout="wide")
+common.compact()
 PAGES = [
     st.Page("views/replay.py", title="Race replay", icon="🏁", default=True),
     st.Page("views/stops.py", title="Was it a good lap to stop?", icon="⏱️", url_path="stops"),

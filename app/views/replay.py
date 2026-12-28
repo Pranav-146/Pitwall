@@ -12,19 +12,27 @@ races = d["races"]
 st.title("Pitwall: replaying F1 races")
 st.markdown("Pick a race and a starting point. The simulator plays the rest of the race 1,000 times and shows where each car could have finished, "
             "next to where it really finished.")
-common.notes()
+common.notes(explain=False)  # explained under the first chart, to keep the chart on the first screen
 
 # 2025 first, in calendar order, so the page opens on the first 2025 race
 order = pd.concat([races[races["set"] == dp.HOLDOUT], races[races["set"] == dp.TRAINING]]).sort_values(["set", "race_id"])
 names = common.race_labels(order)
+CUTS = {"25": 0.25, "50": 0.5}
+
+# A link such as ?race=202505&cut=25 opens that race and cut. Only exact, known values count; anything else is ignored.
+if "race" not in st.session_state:
+    st.session_state["race"] = {str(r): r for r in names}.get(st.query_params.get("race"), next(iter(names)))
+if "cut" not in st.session_state:
+    st.session_state["cut"] = CUTS.get(st.query_params.get("cut"), 0.5)
 left, right = st.columns([2, 1])
 race = left.selectbox("Race", list(names), format_func=names.get, key="race")
 row = races.set_index("race_id").loc[race]
-cut = right.radio("Cut", [0.25, 0.5], index=1, format_func=lambda f: f"{f:.0%} of the race", horizontal=True, key="cut",
+cut = right.radio("Cut", list(CUTS.values()), format_func=lambda f: f"{f:.0%} of the race", horizontal=True, key="cut",
                   help="The cut is the lap where the simulation takes over. Everything before it is what really happened.")
+st.query_params["race"], st.query_params["cut"] = str(race), f"{cut * 100:.0f}"  # so the address can be shared
 at, end = (row["cut25_lap"], row["end25_lap"]) if cut == 0.25 else (row["cut50_lap"], row["end50_lap"])
 tag, meaning = common.SETS[row["set"]]
-st.markdown(f"**{tag}.** {meaning}  \n**The cut** is where the simulation takes over: here, lap {at} of {row['laps']}. Earlier laps are what really happened.")
+st.markdown(f"**{tag}.** {meaning} **The cut** is where the simulation takes over: here, lap {at} of {row['laps']}. Earlier laps are what really happened.")
 
 cars = d["replay"][(d["replay"]["race_id"] == race) & (d["replay"]["cut"] == cut)].sort_values("actual_place")
 moved = cars[cars["official_place"].notna() & (cars["official_place"] != cars["actual_place"])]
@@ -102,6 +110,8 @@ st.caption(f"Drivers are in the order they actually {f'stood at lap {end}' if ea
            "\"(out)\" means the car retired. Cars that stopped before the cut, or were disqualified, aren't shown.")
 with st.expander("Why does a 50% range hold more than 50%?"):
     st.markdown(dp.RANGE_NOTE)
+
+common.explain_notes()
 
 lead = cars[cars["actual_gap"].notna()]
 if len(lead):

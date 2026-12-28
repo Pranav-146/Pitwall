@@ -1,4 +1,4 @@
-"""Run with the dashboard's environment: .venv-app/Scripts/python -m pytest app/tests"""
+"""Run with the dashboard's environment, in parallel: .venv-app/Scripts/python -m pytest app/tests -n 8"""
 
 import re
 import shutil
@@ -37,7 +37,8 @@ def visible(at) -> str:
 
 def notes_shown(at):
     text = visible(at).lower()
-    assert "not confirmed on 2025" in text and "inconclusive" in text, "the 2025 note is missing"
+    boxes = " ".join(x.value.lower() for x in (*at.warning, *at.error))
+    assert "not confirmed on 2025" in boxes and "inconclusive" in boxes, "the 2025 note is missing"
     assert "hindsight" in text and ("not a race forecast" in text or "not a test of forecasting" in text), "the hindsight note is missing"
 
 
@@ -58,6 +59,51 @@ def test_opens_on_the_first_2025_race_at_half_distance():
     at = open_page("replay")
     first = min(r for r in RACES.index if RACES.loc[r, "set"] == dp.HOLDOUT)
     assert at.selectbox(key="race").value == first and at.radio(key="cut").value == 0.5
+
+
+def linked(**params):
+    at = AppTest.from_file(str(VIEWS / "replay.py"), default_timeout=30)
+    for k, v in params.items():
+        at.query_params[k] = v
+    at.run()
+    assert not at.exception, at.exception
+    return at
+
+
+@pytest.mark.parametrize("race,cut", [(202505, 25), (202319, 50), (202524, 50), (202301, 25)])
+def test_a_link_opens_its_race_and_cut(race, cut):
+    at = linked(race=str(race), cut=str(cut))
+    assert (at.selectbox(key="race").value, at.radio(key="cut").value) == (race, cut / 100)
+    notes_shown(at)
+    at = at.selectbox(key="race").set_value(202516).run()  # the menus still work, and the address follows
+    assert not at.exception and at.selectbox(key="race").value == 202516
+    assert at.query_params["race"] in ("202516", ["202516"]) and at.query_params["cut"] in (str(cut), [str(cut)])
+
+
+@pytest.mark.parametrize("params", [
+    {"race": "202510", "cut": "50"},  # Canada 2025 isn't in the files
+    {"race": "202417", "cut": "50"},  # a 2024 test race
+    {"race": "abc", "cut": "33"}, {"race": "", "cut": ""}, {"race": "-1", "cut": "0.5"}, {"race": "202502.0"}, {"cut": "nan"},
+    {"race": "9" * 5000}, {"race": "<script>alert(1)</script>", "cut": "../../data"}, {"other": "x"}])
+def test_a_bad_link_opens_the_default(params):
+    at = linked(**params)
+    assert (at.selectbox(key="race").value, at.radio(key="cut").value) == (202502, 0.5)
+    assert "script" not in visible(at)
+
+
+def test_a_half_good_link_keeps_the_good_half():
+    at = linked(race="202505", cut="99")
+    assert (at.selectbox(key="race").value, at.radio(key="cut").value) == (202505, 0.5)
+
+
+def test_races_have_their_full_names():
+    at = open_page("results", score="Finish gaps", baseline="single_replay")
+    lost = next(m.value for m in at.markdown if "It lost in" in m.value).split("**")[3]
+    assert all(x.endswith(" GP") for x in lost.split(", "))
+    assert at.dataframe[-1].value["Race"].str.endswith(" GP").all()
+    left_out = next(m.value for m in at.markdown if m.value.startswith("| Race | Why |")).splitlines()[2:]
+    assert len(left_out) == 8 and all(x.split(" | ")[0].endswith(" GP") for x in left_out)
+    assert all(" GP 20" in o for page in ("replay", "stops") for o in open_page(page).selectbox(key="race").options)
 
 
 def test_every_race_is_offered():
