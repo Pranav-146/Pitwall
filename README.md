@@ -21,6 +21,13 @@ If the site is asleep, press the wake-up button and give it a moment.
   were slightly too wide. They held 86.8% of the real gaps, against a limit of 86%.
 - **This is hindsight, not a forecast.** The simulator is given the real pit stops and safety cars.
 
+## Demo
+
+https://github.com/user-attachments/assets/da55ee62-76bd-49c8-ac80-35d4c94da232
+
+A 97-second silent, captioned video, recorded against the app running locally: a 2025 race replay with one miss, a stop with no
+clear best, a stop it won't answer, and the 2025 result (INCONCLUSIVE).
+
 More detail: [the 2025 test](#phase-2-the-2025-holdout) · [what it can and can't answer](#what-it-can-and-cant-answer) ·
 [every metric](RESULTS.md) · [decisions and data notes](notes/)
 
@@ -34,6 +41,12 @@ timing data, checked against real races. So far it can answer only part of the f
 Phases 0 (data loading, audit, cleaning, train/test split), 1 (tyre degradation model) and 2 (Monte Carlo race simulator) are
 done. Phase 3 (a [dashboard](#dashboard)) is live at
 [pitwall-replay.streamlit.app](https://pitwall-replay.streamlit.app).
+
+**v1 is complete as of 2026-12-28.** Not in v1:
+- forecasts;
+- undercut answers;
+- 1 stop or 2;
+- reinforcement learning (RL).
 
 ## Phase 1: tyre degradation model
 

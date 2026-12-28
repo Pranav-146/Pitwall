@@ -1,5 +1,8 @@
 # Demo video script (1:50)
 
+**The final video is silent and captioned, and follows this script in shortened form** (97 seconds):
+https://github.com/user-attachments/assets/da55ee62-76bd-49c8-ac80-35d4c94da232
+
 Use the live site or a local copy, light mode, browser at 1366x768 or larger. No F1
 footage, logos or team radio.
 

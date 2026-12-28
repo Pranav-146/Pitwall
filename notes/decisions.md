@@ -845,3 +845,15 @@ gains.
 The dashboard is live at https://pitwall-replay.streamlit.app, on Streamlit Community Cloud. It runs from `main`, so
 every push updates it. Pranav's reviewer tested the live site. The phone, light/dark and log checks are still to do
 (`notes/publishing.md`).
+
+## 2026-12-28: v1 complete
+
+v1 is complete: the audited data, the tyre model, the simulator, the one-time 2025 test (INCONCLUSIVE, not confirmed on 2025),
+the live dashboard and the demo video. The video is hosted on GitHub, not stored in the repo:
+https://github.com/user-attachments/assets/da55ee62-76bd-49c8-ac80-35d4c94da232
+
+**Not in v1:**
+- forecasts;
+- undercut answers;
+- 1 stop or 2;
+- reinforcement learning (RL).
