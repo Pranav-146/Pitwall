@@ -1,8 +1,10 @@
 2025 holdout approval
 Date: 2026-12-28
 Approved by: Pranav
-Protocol: notes/phase2_holdout_2025.md as committed in d317824, including the 95% lap-completeness rule.
+Protocol: notes/phase2_holdout_2025.md as committed in d317824, including the 95% lap-completeness rule,
+with the amendment in section 11 (Canada excluded).
 
-APPROVED: collecting the 2025 inputs and running the audit (--audit) once.
-NOT APPROVED YET: scoring (--score). The script reads this file for both steps, so --score must not be
-run until Pranav approves it separately, even though the script would allow it.
+APPROVED: collecting the 2025 inputs and running the audit (--audit) once. Done on 2026-12-28.
+APPROVED: scoring (--score), once, on the 16 races with use = true in the amended
+reference/holdout_2025_races.json.
+Not approved: a second audit or a second scored run.
