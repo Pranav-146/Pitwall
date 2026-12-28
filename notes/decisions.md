@@ -836,3 +836,6 @@ Qatar 2024 (laps 35-37, plus three cars logged on lap 34).
 
 **Stage 1:** `scripts/build_app_data.py` writes the files and checks them. All 41 stop answers match the saved verdicts and best
 gains.
+
+**Stage 3:** tighter page layout, full race names, links that open a race and cut, a new README top, `notes/publishing.md` and
+`notes/demo_video.md`. App tests run in parallel. No result, frozen file or data file changed.

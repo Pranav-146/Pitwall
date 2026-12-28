@@ -71,6 +71,8 @@ processes. The rules on what may be shown are in `src/pitwall/display.py`.
 
 ## 7. Demo video (1:50)
 
+The final script is in [demo_video.md](demo_video.md).
+
 | Time | Shown | Said |
 |---|---|---|
 | 0:00-0:15 | Landing page | What it does, and that it's not confirmed on 2025 |
