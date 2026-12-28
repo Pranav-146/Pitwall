@@ -251,6 +251,8 @@ Kept as proposed, with the case definition reproduced exactly.
 ## 8. Three worked examples (rule written before the sanity run)
 
 - **From the 45 clear-air stops only**, since the undercut check failed (section 5).
+  - **2026-12-28:** 41 of them after the eligibility rule in section 7. Same rule, applied again
+    to those 41.
 - **One per verdict class (a, b, c):** within each class, the stop with the median base-case
   best gain. For an even count, take the lower middle; break ties by race id, then car
   number.

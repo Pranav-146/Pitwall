@@ -1,6 +1,6 @@
 # Phase 2 stage C results: stop-lap comparisons (hindsight mode)
 
-Corrected training table, 31 dry training races (30 without Qatar 2023 for strategy answers), 1000 runs per comparison, every fold fitted without the race. Rules in notes/phase2_stage_c.md and notes/decisions.md (2026-12-23), committed before these runs. Each step ran once.
+Corrected training table, 31 dry training races (30 without Qatar 2023 for strategy answers), 1000 runs per comparison, every fold fitted without the race. Rules in notes/phase2_stage_c.md and notes/decisions.md (2026-12-23), committed before these runs. Each step ran once. The rule that a comparison must run to the real finish was added on 2026-12-28, after the sanity results.
 
 ## Recheck 1: stage B's scored run with stage C's draws and base compounds
 
@@ -110,7 +110,59 @@ Calibration (information):
 
 **Undercut check: FAIL.**
 
-## Sanity check: every eligible stop
+## Sanity check on stops that run to the real finish (official, 2026-12-28)
+
+Saved results filtered, not rerun. Both exclusions were added after seeing the sanity results, because the comparisons were invalid (decisions.md, 2026-12-28).
+
+| Stops | n | a | b | c |
+|---|---|---|---|---|
+| Original | 586 | 36 (6.1%) | 414 (70.6%) | 136 (23.2%) |
+| Excluded: red flag after the cut | 14 | 6 (42.9%) | 3 (21.4%) | 5 (35.7%) |
+| Excluded: not running at the end | 21 | 5 (23.8%) | 11 (52.4%) | 5 (23.8%) |
+| **Eligible** | 551 | 25 (4.5%) | 400 (72.6%) | 126 (22.9%) |
+| Original, clear air | 45 | 3 (6.7%) | 22 (48.9%) | 20 (44.4%) |
+| **Eligible, clear air** | 41 | 1 (2.4%) | 20 (48.8%) | 20 (48.8%) |
+
+Excluded because the car wasn't running at the end: LEC 202301 lap 33 (b), OCO 202301 lap 15 (a), OCO 202301 lap 32 (a), STR 202302 lap 13 (b), GAS 202310 lap 31 (c), SAR 202311 lap 34 (b), OCO 202314 lap 24 (b), BOT 202315 lap 40 (c), SAR 202316 lap 21 (b), ALO 202318 lap 19 (b), ALO 202318 lap 42 (b), RUS 202320 lap 19 (b), RUS 202320 lap 45 (c), TSU 202321 lap 21 (a), SAI 202322 lap 23 (b), RUS 202403 lap 45 (a), ALB 202407 lap 23 (b), ALB 202407 lap 28 (a), NOR 202411 lap 23 (b), NOR 202411 lap 51 (c), GAS 202413 lap 28 (c).
+
+### Breakdowns, eligible stops
+
+- 551 stops in 29 races, 12.1 options each on average.
+- Verdicts: a 4.5% (of which SC-only 64%), b 72.6%, c 22.9%. Stop rule: a > 25%: not triggered.
+- Best shift (best base option minus actual lap): mean +0.63 laps, median +0.0; best base gain median 0.36s, mean 1.01s.
+- Clearly better lap in the base case alone: 10.7%; under fuel-only: 4.2%.
+- Pranav's tyre-only check for comparison (756 stops, no traffic, no cut range): median gain 0.4s, mean best shift +1.3 laps, 12% with one lap at least 1s better in all seven settings.
+
+- Clear air no (510 stops): a 4.7%, b 74.5%, c 20.8%; best shift mean +0.80 laps, median +1.0.
+- Clear air yes (41 stops): a 2.4%, b 48.8%, c 48.8%; best shift mean -1.49 laps, median -2.0.
+- More than 8 simulated laps before the stop no (425 stops): a 4.0%, b 78.1%, c 17.9%; best shift mean +1.32 laps, median +1.0.
+- More than 8 simulated laps before the stop yes (126 stops): a 6.3%, b 54.0%, c 39.7%; best shift mean -1.67 laps, median -1.0.
+
+- All 551: 25 'lap X would have been better' (4.5%): X later 17 (3.1% of stops), earlier 8 (1.5%). Verdict changes with P(faster finish time) alone: 14 of 551.
+- Clear air (answers allowed): 1 'lap X would have been better' (2.4%): X later 0 (0.0% of stops), earlier 1 (2.4%). Verdict changes with P(faster finish time) alone: 0 of 41.
+- Clear-air stops with lapped traffic nearby (a car on another lap within 3s, not checked; the simulator doesn't model lapped traffic): 28 of 41.
+
+By compound pair:
+
+| Pair | Stops | A | B | C | MeanShift | MedianGain |
+|---|---|---|---|---|---|---|
+| HARD->HARD | 121 | 0.041 | 0.884 | 0.074 | 0.554 | 0.346 |
+| HARD->MEDIUM | 94 | 0.021 | 0.670 | 0.309 | 0.404 | 0.403 |
+| HARD->SOFT | 27 | 0.148 | 0.222 | 0.630 | 0.407 | 0.606 |
+| MEDIUM->HARD | 178 | 0.056 | 0.713 | 0.230 | 1.410 | 0.366 |
+| MEDIUM->MEDIUM | 29 | 0.000 | 1.000 | 0.000 | 0.276 | 0.142 |
+| MEDIUM->SOFT | 45 | 0.067 | 0.511 | 0.422 | 0.689 | 0.307 |
+| SOFT->HARD | 17 | 0.000 | 0.529 | 0.471 | -1.294 | 0.334 |
+| SOFT->MEDIUM | 29 | 0.000 | 0.897 | 0.103 | -1.172 | 0.277 |
+| SOFT->SOFT | 11 | 0.091 | 0.909 | 0.000 | -0.091 | 0.119 |
+
+Share of stops with a clearly better lap, by setting:
+
+| base | m 1.0 | m 1.5 | gap 0.0 | gap 0.4 | wear x0.75 | wear x1.25 |
+|---|---|---|---|---|---|---|
+| 10.7% | 13.6% | 17.1% | 11.6% | 14.9% | 8.2% | 12.7% |
+
+## Original sanity check: all 586 stops (before the 2026-12-28 rule)
 
 - 586 stops in 30 races, 12.0 options each on average.
 - Verdicts: a 6.1% (of which SC-only 50%), b 70.6%, c 23.2%. Stop rule: a > 25%: not triggered.
@@ -147,24 +199,24 @@ Share of stops with a clearly better lap, by setting:
 |---|---|---|---|---|---|---|
 | 13.1% | 15.7% | 19.3% | 13.8% | 16.2% | 10.4% | 14.8% |
 
-## Worked examples (rule fixed before the sanity run)
+## Worked examples (rule fixed before the sanity run, applied to the eligible clear-air stops)
 
-### LEC (16), race 202319, stop on lap 31 (MEDIUM->HARD), class a
+### ALO (14), race 202411, stop on lap 68 (HARD->SOFT), class a
 
-Cut lap 23 of 71. Verdict: **lap 23 would have been better**. Best green-flag option: lap 23. P(faster finish time) alone gives the same verdict.
+Cut lap 36 of 71. Verdict: **lap 65 would have been better (better only because of the safety car)**. Best green-flag option: lap 64. The cut is the 50% lap, so the traffic before the stop is simulated too. Lapped traffic nearby, not checked. P(faster finish time) alone gives the same verdict.
 
 | Lap | Mean gain (s) | 80% range | P(beats actual) | P(faster finish time) |
 |---|---|---|---|---|
-| 23 | +9.85 | +3.8 to +16.2 | 0.98 | 0.98 |
-| 24 | +9.01 | +3.4 to +15.0 | 0.97 | 0.97 |
-| 25 | +8.04 | +3.2 to +13.2 | 0.98 | 0.98 |
-| 26 | +6.93 | +2.7 to +11.4 | 0.97 | 0.97 |
-| 27 | +5.75 | +2.2 to +9.5 | 0.98 | 0.98 |
-| 28 | +4.45 | +1.7 to +7.5 | 0.97 | 0.97 |
-| 29 | +3.03 | +1.0 to +5.2 | 0.97 | 0.97 |
-| 30 | +1.55 | +0.4 to +2.7 | 0.95 | 0.95 |
+| 64 | +8.59 | +4.6 to +12.1 | 0.93 | 0.93 |
+| 65 | +11.69 | +5.0 to +16.9 | 0.93 | 0.93 |
+| 66 | +6.34 | +4.7 to +7.9 | 0.94 | 0.94 |
+| 67 | +2.08 | +1.0 to +3.0 | 0.92 | 0.92 |
 
-Clearly better laps by setting: base: [23, 24, 25, 26, 27, 28, 29, 30]; m 1.0: [23, 24, 25, 26, 27, 28, 29, 30]; m 1.5: [23, 24, 25, 26, 27, 28, 29, 30]; gap 0.0: [23, 24, 25, 26, 27, 28, 29, 30]; gap 0.4: [23, 24, 25, 26, 27, 28, 29, 30]; wear x0.75: [23, 24, 25, 26, 27, 28, 29, 30]; wear x1.25: [23, 24, 25, 26, 27, 28, 29, 30]; fuel-only (not required): none.
+Clearly better laps by setting: base: [64, 65, 66, 67]; m 1.0: [64, 65, 66, 67]; m 1.5: [64, 65, 66, 67]; gap 0.0: [64, 65, 66, 67]; gap 0.4: [64, 65, 66, 67]; wear x0.75: [64, 65, 66, 67]; wear x1.25: [64, 65, 66, 67]; fuel-only (not required): [64, 65, 66].
+
+- **The stop may have been for the fastest lap, which finish time doesn't measure.** It came three laps from the end, a lap down, onto new softs. Alonso then set the fastest lap of the race: 67.694s on lap 70, against Verstappen's 67.719s. The data can't show intent. So this answer says only that lap 68 cost finish time, not that the stop was a mistake.
+- **The safety-car label is too strong here.** It follows the committed rule, which looks only at lap X. But laps 64 and 67, green by the leader's laps, are clearly better in every setting too, so the VSC isn't the only reason. This is the only one of the 16 safety-car verdicts where that happens. Rule not changed.
+- Not stopping again at all isn't compared: the number of stops is fixed in stage C.
 
 ### GAS (10), race 202404, stop on lap 32 (MEDIUM->HARD), class b
 
@@ -209,5 +261,24 @@ Cut lap 29 of 57. Verdict: **no clear best (a clearly better lap only under: m 1
 | 45 | -1.17 | -2.5 to +0.1 | 0.11 | 0.12 |
 
 Clearly better laps by setting: base: none; m 1.0: none; m 1.5: [38, 39, 40, 41, 42, 43, 44, 45]; gap 0.0: [39, 40, 41, 42, 43, 44]; gap 0.4: none; wear x0.75: none; wear x1.25: [39, 40, 41]; fuel-only (not required): none.
+
+### LEC (16), race 202319, stop on lap 31 (MEDIUM->HARD), class a (INVALID)
+
+**INVALID COMPARISON, kept for the log, not an answer: the replay stops at a red flag, so the rest of the race never counts.**
+
+Cut lap 23 of 71. Verdict: **lap 23 would have been better**. Best green-flag option: lap 23. P(faster finish time) alone gives the same verdict.
+
+| Lap | Mean gain (s) | 80% range | P(beats actual) | P(faster finish time) |
+|---|---|---|---|---|
+| 23 | +9.85 | +3.8 to +16.2 | 0.98 | 0.98 |
+| 24 | +9.01 | +3.4 to +15.0 | 0.97 | 0.97 |
+| 25 | +8.04 | +3.2 to +13.2 | 0.98 | 0.98 |
+| 26 | +6.93 | +2.7 to +11.4 | 0.97 | 0.97 |
+| 27 | +5.75 | +2.2 to +9.5 | 0.98 | 0.98 |
+| 28 | +4.45 | +1.7 to +7.5 | 0.97 | 0.97 |
+| 29 | +3.03 | +1.0 to +5.2 | 0.97 | 0.97 |
+| 30 | +1.55 | +0.4 to +2.7 | 0.95 | 0.95 |
+
+Clearly better laps by setting: base: [23, 24, 25, 26, 27, 28, 29, 30]; m 1.0: [23, 24, 25, 26, 27, 28, 29, 30]; m 1.5: [23, 24, 25, 26, 27, 28, 29, 30]; gap 0.0: [23, 24, 25, 26, 27, 28, 29, 30]; gap 0.4: [23, 24, 25, 26, 27, 28, 29, 30]; wear x0.75: [23, 24, 25, 26, 27, 28, 29, 30]; wear x1.25: [23, 24, 25, 26, 27, 28, 29, 30]; fuel-only (not required): none.
 
 Measured coverage of the simulator's ranges (stage B fix, corrected table): finish gaps 58/83/94%, positions 54/83/97% (nominal 50/80/95). Monza 2023: seven cars have restored final laps.

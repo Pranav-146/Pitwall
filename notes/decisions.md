@@ -674,3 +674,24 @@ Full text in `notes/phase2_stage_c.md`; fixed now and not changed after the firs
   was down, on its last set. That's the same car still racing, so it stays eligible, but its
   finish time includes laps it didn't drive.
 - Code: `strategy.cut_short`, `strategy.ran_to_the_end` (tested), used in `eligible_stops`.
+
+## 2026-12-28: Stage C closed; undercut proposal revised; forecast mode proposed
+
+- **Filtered sanity results are the official ones:** 551 eligible stops (a 4.5%, b 72.6%,
+  c 22.9%), 41 in clear air (1, 20, 20). The original 586-stop numbers stay next to them.
+  - Expected count was about 552. The difference is Norris, Austria 2024 (two stops): classified
+    "Lapped", but stopped on lap 64 of 71. The one withdrawn car (Alonso, Mexico 2023) is
+    already out through the red flag.
+- **Examples:** the committed rule on the eligible clear-air stops gives Alonso, Austria 2024 (a,
+  run once, new file), and Gasly and Verstappen unchanged. Leclerc, Mexico 2023, stays in the
+  log as an invalid comparison, not an answer.
+- **Weak spot in the committed label rule, not changed:** "better only because of the safety
+  car" looks only at lap X. For Alonso, two green laps are clearly better too, so the label
+  overstates the safety car's part. 1 of the 16 labelled verdicts.
+- **2025 undercut proposal (not run):** same frozen simulator as the main holdout, refitted on all
+  43 usable 2023-24 races; baselines fitted on eligible pairs from the same races; "about 15
+  races" is now "fewer than 15 races". The plan didn't say which compound and draw settings the
+  main holdout uses. The proposal assumes stage C's; Pranav to confirm.
+- **Stage C is closed.** What it can and can't answer is in README and RESULTS.md.
+- **Forecast mode:** proposal in `notes/phase2_forecast.md`. Nothing built or scored; its rules
+  aren't binding until approved.

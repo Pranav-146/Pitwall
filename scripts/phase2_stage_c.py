@@ -47,6 +47,15 @@ GAP50_RECHECK = (0.42, 0.60)  # set after seeing stage B's 0.581 (decisions.md);
 UNUSED_CUTS = (0.375, 0.65)
 WORKERS = 14
 SANITY_STOP_SHARE = 0.25
+EXAMPLE_NOTES = {(202411, 14, 68): [  # facts checked by hand on 2026-12-28, shown with the example
+    "**The stop may have been for the fastest lap, which finish time doesn't measure.** It came three laps from the "
+    "end, a lap down, onto new softs. Alonso then set the fastest lap of the race: 67.694s on lap 70, against "
+    "Verstappen's 67.719s. The data can't show intent. So this answer says only that lap 68 cost finish time, not "
+    "that the stop was a mistake.",
+    "**The safety-car label is too strong here.** It follows the committed rule, which looks only at lap X. But laps "
+    "64 and 67, green by the leader's laps, are clearly better in every setting too, so the VSC isn't the only reason. "
+    "This is the only one of the 16 safety-car verdicts where that happens. Rule not changed.",
+    "Not stopping again at all isn't compared: the number of stops is fixed in stage C."]}
 
 
 # --- Shared state ---------------------------------------------------------------------------
@@ -474,7 +483,8 @@ def report():
     lines = ["# Phase 2 stage C results: stop-lap comparisons (hindsight mode)", "",
              "Corrected training table, 31 dry training races (30 without Qatar 2023 for strategy answers), "
              f"{RUNS} runs per comparison, every fold fitted without the race. Rules in notes/phase2_stage_c.md "
-             "and notes/decisions.md (2026-12-23), committed before these runs. Each step ran once.", ""]
+             "and notes/decisions.md (2026-12-23), committed before these runs. Each step ran once. The rule that a "
+             "comparison must run to the real finish was added on 2026-12-28, after the sanity results.", ""]
     if OUT["recheck1"].exists():
         r1 = pickle.loads(OUT["recheck1"].read_bytes())
         lines += ["## Recheck 1: stage B's scored run with stage C's draws and base compounds", ""]
@@ -548,6 +558,9 @@ def report():
             lines += ["", "Clearly better laps by setting: "
                       + "; ".join(f"{k}: {v or 'none'}" for k, v in ex["Changes"].items())
                       + f"; fuel-only (not required): {ex['FuelClear'] or 'none'}.", ""]
+            for extra in EXAMPLE_NOTES.get((ex["RaceId"], ex["Car"], ex["InLap"]), []):
+                lines += [f"- {extra}"]
+            lines += [""] if lines[-1] else []
     lines += ["Measured coverage of the simulator's ranges (stage B fix, corrected table): finish gaps 58/83/94%, "
               "positions 54/83/97% (nominal 50/80/95). Monza 2023: seven cars have restored final laps.", ""]
     REPORT.write_text("\n".join(lines), encoding="utf-8")

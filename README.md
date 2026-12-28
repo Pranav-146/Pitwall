@@ -74,6 +74,28 @@ order and gaps at the cut carried forward, and each car's recent median lap ("pa
   adding uncertainty. Simulated gaps still sit about 1s too large on average. Passing stays
   deterministic, because its per-race pass counts aren't well calibrated.
 
+## Phase 2 stage C: "was lap X the right lap to stop?" (training races, hindsight)
+
+One driver's stop is moved by up to 8 laps and everything else stays as raced.
+
+**Main finding: a clearly better stop lap is rare.** Across 551 stops in 29 dry races:
+
+| Verdict | Share |
+|---|---|
+| The actual lap was among the best | 72.6% |
+| No clear best (depends on the tyre assumptions) | 22.9% |
+| Another lap would have been clearly better | 4.5% (15 of 25 needed a safety car) |
+
+- **It can answer** whether a stop lap was good in hindsight, for a driver in clear air (41 of the
+  551 stops), with the same compounds and number of stops, starting from 25-50% distance.
+- **It can't answer:**
+  - undercuts or track position: that check **failed**. It beat the base rate but wasn't shown to be
+    as good as a simple gap-only model (71 pairs);
+  - anything starting after 50% distance: the 65% check **failed**, with ranges that were too narrow;
+  - 1 stop or 2, which compound, wet races, rivals' reactions, or what was knowable at the time.
+- Stops cut short by a red flag, or by the car retiring, were excluded after the first results
+  (586 stops, 6.1% clearly better) because those comparisons were invalid.
+
 ## Data
 
 OpenF1 for laps, stints, pit stops, weather and race control. Jolpica (the Ergast successor)

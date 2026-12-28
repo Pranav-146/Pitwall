@@ -1202,3 +1202,88 @@ class had at least one stop, so no fallback was needed):
     on the compound and wear assumptions.
   - Lapped traffic nearby, not checked.
 - P(faster finish time) alone gives the same verdict in all three.
+
+## Phase 2 stage C: sanity results filtered to stops that run to the real finish (2026-12-28)
+
+**Setup:**
+- The saved 2026-12-23 sanity results, filtered. Nothing rerun or overwritten.
+- New eligibility rule (b3e8721): no red flag from the cut on, and the car still running at the
+  end, on the lead lap or lapped, decided from lap times.
+- **Both exclusions were added after seeing the sanity results**, because the comparisons were
+  invalid (decisions.md, 2026-12-28). The rule was committed before the filter was applied.
+- Same 1,000 shared runs, settings and folds as the original run. Training races only.
+
+| Stops | n | a: lap X better | b: among the best | c: no clear best |
+|---|---|---|---|---|
+| Original | 586 | 36 (6.1%) | 414 (70.6%) | 136 (23.2%) |
+| Out: red flag (Mexico 2023) | 14 | 6 (42.9%) | 3 (21.4%) | 5 (35.7%) |
+| Out: not running at the end | 21 | 5 (23.8%) | 11 (52.4%) | 5 (23.8%) |
+| **Eligible** | **551** | **25 (4.5%)** | **400 (72.6%)** | **126 (22.9%)** |
+| Original, clear air | 45 | 3 (6.7%) | 22 (48.9%) | 20 (44.4%) |
+| **Eligible, clear air** | **41** | **1 (2.4%)** | **20 (48.8%)** | **20 (48.8%)** |
+
+- The 25% stop rule is still not triggered.
+- The count is 551, not the 552-553 expected beforehand. Norris, Austria 2024 (two stops) is classified
+  "Lapped" but stopped on lap 64 of 71, so a status check misses him.
+
+| Breakdown | Original (586) | Eligible (551) |
+|---|---|---|
+| Verdict a that is safety car only | 18 of 36 (50%) | 16 of 25 (64%) |
+| X later than the actual lap | 21 (3.6%) | 17 (3.1%) |
+| X earlier | 15 (2.6%) | 8 (1.5%) |
+| Late stops (more than 8 simulated laps before): a / b / c | 6.9 / 52.7 / 40.5% (131) | 6.3 / 54.0 / 39.7% (126) |
+| The rest: a / b / c | 5.9 / 75.8 / 18.2% (455) | 4.0 / 78.1 / 17.9% (425) |
+| Best shift, mean / median (laps) | +0.50 / 0 | +0.63 / 0 |
+| Best base-case gain, median / mean | 0.38 / 1.14s | 0.36 / 1.01s |
+| Clearly better lap in the base case alone | 13.1% | 10.7% |
+| Verdict changes with P(faster finish time) alone | 14 | 14 |
+
+- **Clear air (41):** the one verdict a is an earlier lap. No verdict changes with P(faster
+  finish time) alone. 28 of the 41 have lapped traffic nearby, not checked.
+- **Compound pairs (eligible):** verdict a is most common for hard to soft (14.8% of 27 stops, with
+  63.0% "no clear best") and 5.6% for medium to hard (178, was 8.6% of 198). Full table in
+  `notes/phase2_stage_c_result.md`.
+- **Limit of the rule:** 166 of the 551 stops are by cars one or two laps down. Their simulated
+  finish includes those laps, which they didn't drive.
+
+**Worked examples** (the committed rule on the 41 eligible clear-air stops):
+- **a: Alonso, Austria 2024, stop on lap 68 of 71.** "Lap 65 would have been better (better only
+  because of the safety car)": +11.7s, 80% range +5.0 to +16.9, P 0.93, in every setting. Run
+  once, saved to a new file.
+  - **The stop may have been for the fastest lap, which finish time doesn't measure.** Alonso
+    set the fastest lap of the race two laps later: 67.694s on lap 70, against Verstappen's
+    67.719s. They finished 18th, a lap down. The data can't show intent.
+  - **The label is too strong here.** Laps 64 (+8.6s) and 67 (+2.1s), green by the leader's laps,
+    are clearly better in every setting too, so the VSC isn't the only reason. The committed rule checks lap X only.
+    This is the only one of the 16 labelled verdicts where that happens; rule not changed.
+  - Not stopping again isn't compared, since stage C fixes the number of stops.
+- **b: Gasly, Japan 2024, lap 32,** and **c: Verstappen, Bahrain 2024, lap 37:** unchanged,
+  reused as saved.
+- **Leclerc, Mexico 2023: an invalid comparison, not an answer.** The comparison ended at the red
+  flag. Kept for the log.
+
+## Phase 2 stage C: closing summary (2026-12-28)
+
+**Main finding: a clearly better stop lap is rare.** With hindsight, 4.5% of 551 stops had one that
+held up under every compound and wear assumption, and 15 of those 25 needed a safety car
+(16 carry the label; Alonso's had clearly better green laps too). In
+72.6% the actual lap was among the best. The median best gain was 0.36s.
+
+**What it can answer:** "Was lap X a good lap to stop?", in hindsight, for one driver's stop with the
+same compounds and number of stops, when:
+- the cut is at 25-50% distance, where the coverage checks pass;
+- the driver is in clear air (41 of the 551 stops);
+- the race ran to the finish without a red flag and the car was still running.
+
+**What it can't answer:**
+- **Undercuts and track position. FAIL:** beat the base rate (Brier 0.157 vs 0.244), but not
+  shown to be as good as a gap-only model (95% upper bound +0.0127, limit +0.0103; 71 pairs,
+  20 races).
+- **Anything from a cut after 50% distance. FAIL at 65%:** finish-gap ranges too narrow
+  (0.519/0.728/0.889 for 50/80/95%).
+- 1 stop or 2, which compound, wet races, or how rivals would have reacted.
+- What was knowable at the time. That needs forecast mode (`notes/phase2_forecast.md`, proposal
+  only).
+
+These are training-race results, each race simulated without itself. The sanity check looks
+for model faults; it doesn't prove the answers right, since the stops not made can't be seen.
