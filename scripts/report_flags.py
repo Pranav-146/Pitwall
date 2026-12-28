@@ -77,7 +77,8 @@ def report(country: str) -> dict:
 
 
 def main() -> None:
-    pd.set_option("display.width", 220, "display.max_columns", 60)
+    pd.set_option("display.width", 220)
+    pd.set_option("display.max_columns", 60)
     summary = pd.DataFrame([report(country) for country in RACES])
     print("\n", summary.to_string(index=False))
 

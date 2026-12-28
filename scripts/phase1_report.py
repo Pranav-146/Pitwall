@@ -5,8 +5,6 @@ a model has in-race settings. The same picks are then shown in every breakdown. 
 against a baseline are paired by race.
 """
 
-import sys
-
 import numpy as np
 import pandas as pd
 
@@ -196,4 +194,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    main()

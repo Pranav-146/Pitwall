@@ -51,7 +51,9 @@ def pace_check(audit: RaceAudit) -> dict:
 
 
 def main() -> None:
-    pd.set_option("display.width", 240, "display.max_rows", 100, "display.max_colwidth", 90)
+    pd.set_option("display.width", 240)
+    pd.set_option("display.max_rows", 100)
+    pd.set_option("display.max_colwidth", 90)
     pd.set_option("display.max_columns", 30)
     rows, corrections = [], []
     for year in YEARS:
