@@ -1361,3 +1361,69 @@ stage C numbers.
 one excluded by name, four simulated and scored, with the freeze check passing. The report is
 `notes/phase2_holdout_2025_dryrun.md`. **Its numbers aren't a result:** the frozen model was fitted on those races.
 `--audit` and `--score` both refuse, because no approval is committed.
+
+## Phase 2: the 2025 holdout (2026-12-28): INCONCLUSIVE, not confirmed on 2025
+
+**Setup:**
+- One frozen simulator, fitted on the 43 usable 2023-24 races (39 dry). Nothing fitted or tuned on 2025.
+- Hindsight mode: it's given the real stops and safety cars, so this isn't a test of forecasting.
+- Cuts at 25% and 50% distance, 1,000 runs, scored once. Rules and limits were committed before any 2025 data was
+  loaded (`notes/phase2_holdout_2025.md`); the amended race list was public before the score.
+- Intervals are 95%, clustered by race. Report as the script wrote it: `notes/phase2_holdout_2025_result.md`.
+- **Checked:** Pranav's reviewer recalculated the scores from the saved runs with separate code, and they match.
+- Training numbers are from stage C's recheck 1 (31 dry races, each simulated without itself).
+
+**Races: 16 of 24.** The other 8:
+
+| Race | Why it was left out |
+|---|---|
+| Australia, Belgium, Las Vegas | Quarantined by the audit: tyre stints don't match the pit stops |
+| Miami | Quarantined by the audit: only 55.5% of the laps have a row |
+| Britain | Wet |
+| Monaco, Qatar | Excluded by name before the audit: three sets required, and a 25-lap limit per set |
+| **Canada** | **Removed after the audit but before scoring.** All cars drove through the pit lane behind the safety car, and those passes are logged as stops |
+
+**The six rules: five pass, one is inconclusive, so all rules together are INCONCLUSIVE.** That isn't a pass.
+
+| Coverage | Level | 2025 (95% interval) | Limits | 2025 result | Training |
+|---|---|---|---|---|---|
+| Positions | 50% | 0.574 (0.497 to 0.651) | 0.42-0.58 | PASS | 0.538 |
+| | 80% | 0.848 (0.792 to 0.904) | 0.74-0.86 | PASS | 0.827 |
+| | 95% | 0.965 (0.947 to 0.983) | 0.91-0.99 | PASS | 0.971 |
+| Finish gaps | 50% | 0.563 (0.480 to 0.646) | 0.42-0.58 | PASS | 0.569 |
+| | **80%** | **0.868 (0.811 to 0.925)** | 0.74-0.86 | **INCONCLUSIVE** | 0.828 |
+| | 95% | 0.965 (0.931 to 1.000) | 0.91-0.99 | PASS | 0.940 |
+
+| Rule | Simulator | Baseline | Difference (95% interval) | Better in | 2025 result | Training: simulator / baseline (better in) |
+|---|---|---|---|---|---|---|
+| Positions (a), better than a single replay (RPS) | 0.0735 | 0.1047 | -0.0312 (-0.0425 to -0.0199) | 15/16 | PASS | 0.0688 / 0.0981 (30/31) |
+| Positions (b), no worse than replay + past errors (RPS) | 0.0735 | 0.0810 | -0.0075 (-0.0136 to -0.0014) | 13/16 | PASS | 0.0688 / 0.0744 |
+| Finish gaps (a), better than a single replay (CRPS, s) | 8.93 | 12.61 | -3.68 (-5.26 to -2.10) | 14/16 | PASS | 9.23 / 12.52 (31/31) |
+| Finish gaps (b), no worse than replay + past errors (CRPS, s) | 8.93 | 9.82 | -0.89 (-2.06 to +0.28) | 11/16 | PASS | 9.23 / 9.70 |
+
+- **The miss:** the 80% finish-gap range held 0.868 of the real gaps (401 of 462), against a limit of 0.86. The ranges
+  were slightly too wide.
+- **Finish gaps against replay + past errors: no worse, not better.** The interval includes zero.
+
+**Against carrying the order and gaps at the cut to the finish, plus past errors** (reported on its own):
+
+| | Simulator | Carry-forward | Difference (95% interval) | Better in | 2025 result | Training |
+|---|---|---|---|---|---|---|
+| Positions (RPS) | 0.0735 | 0.1072 | -0.0337 (-0.0449 to -0.0225) | 15/16 | PASS | 0.0688 / 0.0941 (30/31) |
+| Finish gaps (CRPS, s) | 8.93 | 13.85 | -4.92 (-7.81 to -2.02) | 15/16 | PASS | 9.23 / 12.37 (26/31) |
+
+**Undercut check: INCONCLUSIVE.** 38 scored pairs in 15 races. Undercut and track-position answers stay closed.
+
+| Brier | Simulator | Baseline | Difference (95% interval) | Better in | 2025 result | Training (71 pairs, 20 races) |
+|---|---|---|---|---|---|---|
+| Better than the base rate | 0.2141 | 0.2602 | -0.0462 (-0.1064 to +0.0141) | 9/15 | INCONCLUSIVE | 0.1567 / 0.2438 (17/20), pass |
+| No worse than gap-only (margin +0.0123) | 0.2141 | 0.2465 | -0.0324 (-0.1220 to +0.0572) | 7/15 | INCONCLUSIVE | 0.1567 / 0.2054 (13/20), FAIL |
+
+**By cut (information, not rules):**
+- 25%: position coverage 0.586/0.861/0.974, finish gaps 0.576/0.879/0.978. Both position levels at 50% and 80%, and
+  finish gaps at 80%, are above their limits.
+- 50%: position coverage 0.561/0.834/0.956, finish gaps 0.550/0.857/0.952, all inside.
+- Finish gaps (b) is inconclusive at the 50% cut alone (-0.38, -1.48 to +0.72).
+- No race-cut was dropped and no car was left out.
+
+**The holdout is spent:** no reruns, tuning or refitting on 2025.

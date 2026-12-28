@@ -8,3 +8,7 @@ APPROVED: collecting the 2025 inputs and running the audit (--audit) once. Done 
 APPROVED: scoring (--score), once, on the 16 races with use = true in the amended
 reference/holdout_2025_races.json.
 Not approved: a second audit or a second scored run.
+
+DONE: scoring ran once on 2026-12-28 and finished. Result: INCONCLUSIVE
+(notes/phase2_holdout_2025_result.md). The approval is used up and the holdout is spent:
+no reruns, no tuning, no refitting on 2025.

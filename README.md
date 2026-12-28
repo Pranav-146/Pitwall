@@ -1,12 +1,18 @@
 # Pitwall
 
 Data-driven F1 race strategy simulator. It aims to answer "was pitting on lap 22 optimal?",
-"would the undercut have worked?" and "1-stop or 2-stop?" on real timing data, validated
-against real races.
+"would the undercut have worked?" and "1-stop or 2-stop?" on real timing data, checked
+against real races. So far it can answer only part of the first question
+([what it can and can't answer](#what-it-can-and-cant-answer)).
 
-Work in progress. Phase 0 (data loading, audit, cleaning, train/test split) is done. Phase 1
-(tyre degradation model) is done and scored once on the held-out test set. Phase 2 (Monte
-Carlo race simulator) is in progress. See [RESULTS.md](RESULTS.md) for every metric and
+**Where it stands: the simulator is not confirmed on 2025.** On 16 unseen races, its 80% ranges
+for finish gaps were slightly too wide (they held 86.8% of the real gaps, against a limit of 86%).
+It did beat a single replay, and carrying the order and gaps forward, on both positions and
+finish gaps. This is **hindsight mode**: it's given the real stops and safety cars, so it is not a
+race forecast.
+
+Phases 0 (data loading, audit, cleaning, train/test split), 1 (tyre degradation model) and 2 (Monte
+Carlo race simulator) are done. Phase 3 (a dashboard) isn't started. See [RESULTS.md](RESULTS.md) for every metric and
 [notes/](notes/) for data quirks and decisions.
 
 ## Phase 1: tyre degradation model
@@ -39,7 +45,55 @@ on pre-race degradation.
 - These are new races at known tracks (all 8 test tracks appear in 2023), and absolute error
   is conditional on the actual stops and compounds.
 
-## Phase 2 so far: race replay (training races only)
+## Phase 2: the 2025 holdout
+
+The simulator was fitted on 2023-24, frozen, and scored once on 2025. The rules were fixed before
+any 2025 data was loaded.
+
+**Result: INCONCLUSIVE, so not confirmed on 2025.** The rule it missed is finish-gap coverage, at the
+80% level. INCONCLUSIVE means the limit was missed, and 16 races are too few to say whether the
+ranges are really outside it.
+
+| Share of real results inside the range | 50% range | 80% range | 95% range |
+|---|---|---|---|
+| Finishing position | 57.4% | 84.8% | 96.5% |
+| Finish gap | 56.3% | **86.8%, over the limit** | 96.5% |
+| Limits | 42-58% | 74-86% | 91-99% |
+
+**What did hold up** (lower is better; positions scored with RPS, finish gaps with CRPS in seconds):
+
+| | Simulator | Single replay | Carry-forward + past errors |
+|---|---|---|---|
+| Positions | 0.0735 | 0.1047 (simulator better in 15 of 16) | 0.1072 (15 of 16) |
+| Finish gaps | 8.9 s | 12.6 s (14 of 16) | 13.8 s (15 of 16) |
+
+- Against a tougher baseline, the single replay with its own past errors added, it's **no worse** on
+  finish gaps (8.9 s vs 9.8 s). It isn't shown to be better, because the interval includes zero.
+- **The undercut check was also inconclusive** (38 pairs in 15 races), so undercut answers stay closed.
+- **16 of 24 races were used.** Four had faulty data, one was wet, and Monaco and Qatar had special tyre
+  rules. Canada was removed after the data audit but before scoring, because cars following the safety
+  car through the pit lane were logged as stopping.
+- 2025 is now spent. The simulator won't be tuned or rerun on it.
+
+## What it can and can't answer
+
+**It can answer** "was lap X a good lap to stop?", in hindsight, with the same compounds and number of
+stops. These limits all apply:
+- **Cuts at 25-50% of the race only.** Starting later failed its check on training races.
+- **Clear air only:** no car on the same lap within 3 seconds. That's 41 of the 551 stops tested.
+- **Safety-car answers carry a caveat.** The time lost stopping under a safety car is poorly determined: the
+  model uses 4.9 s, but it would be about −4.8 s without the laps in two races where cars were sent
+  through the pit lane.
+
+**It can't answer:**
+- undercuts or track position;
+- 1 stop or 2, which compound, wet races, or how rivals would have reacted;
+- what was knowable at the time. It isn't a forecast.
+
+**These answers come from a simulator that is not confirmed on 2025 (finish-gap coverage at the 80%
+level).**
+
+## Phase 2: race replay (training races only)
 
 The simulator replays a race from 25% or 50% distance with the actual stops and safety cars
 (hindsight mode), and is checked against two baselines with the same information: the
@@ -58,8 +112,8 @@ order and gaps at the cut carried forward, and each car's recent median lap ("pa
   (13.9s vs 14.8s, 1.8 SE).
 - These are cross-validated scores on training races (each race replayed with everything
   fitted without it), reached after several logged attempts (stage A, its fix, A2, its fix),
-  so they are not a clean out-of-sample result. The final check is the 2025 holdout, which
-  hasn't been touched.
+  so they are not a clean out-of-sample result. The 2025 holdout above is
+  the check on unseen races.
 - Monte Carlo ranges (hindsight mode, 1,000 runs per race, after one logged fix). Measured
   coverage of the 50/80/95% ranges, shown with every range: **finishing position 54/83/97%,
   finish gap 58/83/94%**.
@@ -84,15 +138,13 @@ One driver's stop is moved by up to 8 laps and everything else stays as raced.
 |---|---|
 | The actual lap was among the best | 72.6% |
 | No clear best (depends on the tyre assumptions) | 22.9% |
-| Another lap would have been clearly better | 4.5% (15 of 25 needed a safety car) |
+| Another lap would have been clearly better | 4.5% (15 of 25 needed a safety car, so the caveat above applies) |
 
-- **It can answer** whether a stop lap was good in hindsight, for a driver in clear air (41 of the
-  551 stops), with the same compounds and number of stops, starting from 25-50% distance.
-- **It can't answer:**
-  - undercuts or track position: that check **failed**. It beat the base rate but wasn't shown to be
-    as good as a simple gap-only model (71 pairs);
-  - anything starting after 50% distance: the 65% check **failed**, with ranges that were too narrow;
-  - 1 stop or 2, which compound, wet races, rivals' reactions, or what was knowable at the time.
+- In clear air, the only case it may answer, the numbers are small: of 41 stops, 20 were among the best, 20
+  had no clear best and 1 had a clearly better lap.
+- On training races, the undercut check **failed**: it beat the base rate but wasn't shown to be as good as a
+  simple gap-only model (71 pairs). The check starting at 65% distance also **failed**, with ranges that were
+  too narrow.
 - Stops cut short by a red flag, or by the car retiring, were excluded after the first results
   (586 stops, 6.1% clearly better) because those comparisons were invalid.
 

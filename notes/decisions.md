@@ -802,3 +802,24 @@ Qatar 2024 (laps 35-37, plus three cars logged on lap 34).
 - The frozen safety-car pit loss is 4.86 s. Without those laps it's about -4.8 s (Pranav's figure, not
   recomputed here), so it's poorly determined.
 - **Safety-car answers need this caveat.** Nothing is refitted.
+
+## 2026-12-28: 2025 holdout scored once, INCONCLUSIVE; Phase 2 closed
+
+- **Verdict: INCONCLUSIVE.** Five of six rules pass. Finish-gap coverage misses at the 80% level: 0.868 (401 of 462)
+  against 0.86. Pranav's reviewer recalculated the scores from the saved runs with separate code, and they match.
+- **The holdout is spent:** no reruns, no tuning, no refitting on 2025.
+- **Wording from now on:** "not confirmed on 2025", naming finish-gap coverage at the 80% level, beside every
+  answer. Never a pass, never "validated".
+
+**Open (allowed):**
+- Position and finish-gap ranges in hindsight mode, for cuts at 25-50% of the race, with the 2025 coverage beside them.
+- Stop-lap answers in clear air, with the same compounds and number of stops, including "no clear best".
+- Safety-car answers, only with the pit-loss caveat (4.86 s, about -4.8 s without the pit-lane laps of two races).
+
+**Closed:**
+- Undercut and track-position answers: failed on training races, inconclusive on 2025.
+- Cuts after 50% of the race: failed at 65%.
+- Forecast mode: dropped for v1.
+- 1 stop or 2, compound choice, wet races, rivals' reactions.
+
+**Next:** a Phase 3 proposal. Nothing is built until Pranav approves it.
