@@ -4,9 +4,9 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pitwall"
-version = "0.1.0"
+version = "1.0.0"
 description = "Data-driven F1 race strategy simulator"
-requires-python = ">=3.10"
+requires-python = ">=3.12"
 
 [tool.setuptools.packages.find]
 where = ["src"]
