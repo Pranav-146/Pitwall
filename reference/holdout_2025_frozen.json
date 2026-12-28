@@ -1,0 +1,89 @@
+{
+ "note": "Checksums for the 2025 holdout. Text files are hashed with LF line endings.",
+ "settings": {
+  "runs": 1000,
+  "cuts": [
+   0.25,
+   0.5
+  ],
+  "seeds": "main [race id, cut index]; undercut [race id, car A, in-lap, 7]; scoring 99",
+  "compounds": {
+   "m": 1.2,
+   "gap": 0.1,
+   "wear_scale": 1.0
+  },
+  "draws": "lap",
+  "components on": [
+   "noise",
+   "shift",
+   "slope",
+   "pit",
+   "retire"
+  ],
+  "tyre model": {
+   "compounds": "none",
+   "quadratic": true,
+   "include_rain": false,
+   "race_ridge": 3000.0,
+   "track_weight": 1.0
+  },
+  "in-race shrink": 10000.0,
+  "coverage limits": {
+   "0.5": [
+    0.42,
+    0.58
+   ],
+   "0.8": [
+    0.74,
+    0.86
+   ],
+   "0.95": [
+    0.91,
+    0.99
+   ]
+  },
+  "min share of races": 0.6,
+  "margin": 0.05,
+  "excluded races": {
+   "Monaco": "every driver had to use at least three sets of tyres",
+   "Qatar": "25-lap limit per set of tyres"
+  },
+  "min lap completeness": 0.95,
+  "min undercut races": 15
+ },
+ "versions": {
+  "python": "3.12.0",
+  "numpy": "2.5.4",
+  "pandas": "2.3.3",
+  "scipy": "1.18.1"
+ },
+ "frozen": {
+  "data/processed/holdout_2025_frozen.pkl": "9ff2cc375a92854c1eaa5acdfb376536531c75605a7d5b3282285c777909de84",
+  "splits.json": "c8f09eeca4cb366a47b98c508e06c02b184af16746a6f997ba1f411520a3b913",
+  "reference/manual_quarantine.csv": "6f837f27a1f7ba235d6215c08341d293474356d369b6699974aab20a76ff1e5e"
+ },
+ "code": {
+  "scripts/phase1_compound.py": "357d022f50c256dcf6c924d2866e4a13710b55c7a64713c02b2e8ed20170da7c",
+  "scripts/phase2_holdout.py": "f9e10078b95e0b9b751ec6bad534b94a4a2b165a033c57abe8c05f4addfb567b",
+  "scripts/phase2_stage_a2.py": "d4dde14a6e27607fc751d61fb67a9bf0a7e1a27642c302b4f566f20193b469b5",
+  "scripts/phase2_stage_a2_fix.py": "a336e801543f12a8ca89724239d82363dc9e0db70c8cba028d842ad0fa56b6bf",
+  "scripts/phase2_stage_b.py": "697afccaec18e8212cb7e09488939cdea6fa189b4e7e5f456d4bc5eeb0ef8b15",
+  "src/pitwall/__init__.py": "4869549468164aef0ada9b5ba185a511956b84d8972c161449e27677066df2ff",
+  "src/pitwall/boosting.py": "7d8c68c5a0c3fe1a14a53bd513deedf5689f9573cc9cd580906a21b3a8549b46",
+  "src/pitwall/cleaning.py": "0135e3d948e4061e7d8aa2e4d7645f693eaba1ca9521ddf984e405e437cf4533",
+  "src/pitwall/cv.py": "33f063e084cd91a8cd5934227829f1ac9c82de59b48a0381bffaee559d8f77b8",
+  "src/pitwall/data.py": "4e4ddb446713908ccd025e196e2b10366e53ae0c620311295aec122d591e8b5d",
+  "src/pitwall/evaluation.py": "8519a06de66e36e503f44513a4974b8a1eab738d8002d0568c5c546e4468cefd",
+  "src/pitwall/holdout.py": "df3aa2338c56690f25d12ff3be74a8c443676184d5c45d45f2b00ea279e49161",
+  "src/pitwall/laptable.py": "61ea4223c07329c098913776013813223d30f90d18a46eff1d0ec0bede06c3a9",
+  "src/pitwall/models.py": "c99dbaffdc9f473020dc4cfa725654be829eaad6e9e561acc6e65feadb01c883",
+  "src/pitwall/montecarlo.py": "6b2fddd9d24ae76c78cf98894a64052a813b2eb26b0d677712d6ebd019d40567",
+  "src/pitwall/openf1.py": "4b6c22bf4fe7019b749e2fd7e63db7361d32ea71e0ca8bcae0386e438f96c95e",
+  "src/pitwall/quality.py": "8b3bc825435d5af4963bf4a37a59d1a255f2184cad22d3b1b4ab36c65bdea677",
+  "src/pitwall/replay.py": "7b549223bf1bcbe870b522014dc69114f345ded063d2e815f82d063438fa3394",
+  "src/pitwall/splits.py": "f69687839cf1841125bbec1c82ab306dcc874d58e329349e237412679c114dda",
+  "src/pitwall/stints.py": "294728c96256eef793d445bb5df582962b4dbc901c1ea9c6d0f5f3ada0c7d08f",
+  "src/pitwall/stops.py": "d3160fa0f9637eb575ee28b29acec65cd912e2463367873d533d288e2ecd0f7c",
+  "src/pitwall/strategy.py": "eb767839966a36dbcbccf30ef2c4cabe2ba3ac05f151457542fd6af12df4dc94"
+ }
+}
