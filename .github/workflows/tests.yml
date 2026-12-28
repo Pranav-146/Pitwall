@@ -1,0 +1,53 @@
+name: Tests
+
+# Two separate environments, as in the README: the simulator's and the dashboard's.
+#
+# Nothing here downloads race data. One project test needs local data (data/processed/laps_train.parquet)
+# and is skipped here, which is expected.
+#
+# The freeze check isn't run here. It needs data/processed/holdout_2025_frozen.pkl, which is gitignored,
+# so it stays local:
+#   cd scripts && python -c "import phase2_holdout as p; p.require_frozen()"
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  project:
+    name: Project tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - run: python -m pip install -r requirements.txt
+      - run: python -m pip install -e .
+      - run: python -m pytest tests -rs
+
+  dashboard:
+    name: Dashboard tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            app/requirements.txt
+            app/requirements-dev.txt
+      - run: python -m pip install -r app/requirements-dev.txt
+      - run: python -m pytest app/tests -n auto
