@@ -15,11 +15,17 @@ If the site is asleep, press the wake-up button and give it a moment.
 - **A one-time test on 2025:** the simulator and the scoring rules were frozen first, then scored once.
 
 **Key results, on 16 unseen races from 2025**
-- **Position error was 30% lower** than a single replay (one simulated race with no randomness), and better in 15 of 16 races.
-- **Finish-gap error was 29% lower** (8.9 s against 12.6 s), and better in 14 of 16.
+- **Finishing positions: 30% lower error** (RPS, 0.0735 against 0.1047) than a single replay (one simulated race with no
+  randomness), and better in 15 of 16 races.
+- **Finish gaps: 29% lower error** (CRPS, 8.9 s against 12.6 s), and better in 14 of 16.
+- **RPS and CRPS score the whole range of simulated results** against the real one, and lower is better. They aren't accuracy
+  percentages: 30% lower error doesn't mean 30% more results were right.
 - **But the simulator is not confirmed on 2025. The overall result is INCONCLUSIVE:** its 80% ranges for finish gaps
   were slightly too wide. They held 86.8% of the real gaps, against a limit of 86%.
 - **This is hindsight, not a forecast.** The simulator is given the real pit stops and safety cars.
+
+More detail: [the 2025 test](#phase-2-the-2025-holdout) · [what it can and can't answer](#what-it-can-and-cant-answer) ·
+[every metric](RESULTS.md) · [decisions and data notes](notes/)
 
 ## Demo
 
@@ -28,10 +34,20 @@ https://github.com/user-attachments/assets/da55ee62-76bd-49c8-ac80-35d4c94da232
 A 97-second silent, captioned video, recorded against the app running locally: a 2025 race replay with one miss, a stop with no
 clear best, a stop it won't answer, and the 2025 result (INCONCLUSIVE).
 
-More detail: [the 2025 test](#phase-2-the-2025-holdout) · [what it can and can't answer](#what-it-can-and-cant-answer) ·
-[every metric](RESULTS.md) · [decisions and data notes](notes/)
-
 ---
+
+## How it fits together
+
+```mermaid
+flowchart TD
+    A["Data<br/>OpenF1 and Jolpica"] --> B["Checks and cleaning"]
+    B --> C["Tyre model"]
+    B --> D["Race simulator<br/>1,000 runs per race"]
+    C --> D
+    D --> E["Evaluation<br/>training races, then 2025 once"]
+    E --> F["Saved files<br/>app/data"]
+    F --> G["Dashboard<br/>reads the files only"]
+```
 
 ## Aim and status
 
@@ -119,6 +135,16 @@ stops. These limits all apply:
 - **Safety-car answers carry a caveat.** The time lost stopping under a safety car is poorly determined: the
   model uses 4.9 s, but it would be about −4.8 s without the laps in two races where cars were sent
   through the pit lane.
+
+**Why only 41 stops have an answer.** The 31 dry training races have 1,117 stops:
+
+| Stops | | Why |
+|---|---|---|
+| 566 | Can't be compared | 248 not green (at or next to a safety car, VSC or red flag), 218 too early (before 25% of the race), 54 tyre limit (sets limited to 18 laps), 24 not running at the end, 15 red flag later in the race, 7 no other lap to compare |
+| 510 | Compared, but no answer given | Traffic: another car on the same lap within 3 seconds, so the result depends on track position |
+| **41** | **Answered** | Clear air |
+
+Each stop is counted once, under the first reason that applies. The 510 and 41 make up the 551 stops tested.
 
 **It can't answer:**
 - undercuts or track position;
@@ -211,6 +237,8 @@ Abu Dhabi), with 2024 São Paulo held out as a wet check. Every test track also 
 so the test score measures a new race at a known track.
 
 ## Setup
+
+Needs **Python 3.12**.
 
 ```
 python -m venv .venv
