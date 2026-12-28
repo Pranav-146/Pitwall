@@ -8,7 +8,8 @@ The 43 open findings on SonarCloud on 2026-12-28, for commit `9316679`. Line num
 - **None is a real bug.** No suppressions or exclusions were added, and the quality gate's settings are unchanged.
 - **Marked on SonarCloud on 2026-12-28:** Pranav marked all 43 open findings as Accepted, in one bulk change. That includes:
   - the 8 suggested below as "False positive". Those reasons still stand, and the suggested statuses are kept as they were;
-  - the 3 fixed in code, which should show as Fixed after the next scan.
+  - the 3 fixed in code, which now show as Fixed, after the scan of commit `2e3b802`.
+- **6 more came from that scan**, all in the new workflow file. Pranav marked them as Accepted too: see the last section.
 
 | Rule | Findings | Suggested |
 |---|---|---|
@@ -85,3 +86,20 @@ laps gives exactly 0.0 and 1.0 at the two cut laps, and a value strictly between
 | `src/pitwall/montecarlo.py` | 214 | yes | False positive | `gap` is an exact setting: 0.0, 0.1 or 0.4. At 0.0 the skipped step would add nothing. |
 | `src/pitwall/replay.py` | 61 | yes | Accepted | **Computed**: `factor` is `wear_scale * m ** (-step)`. It's a shortcut: at 1.0 the full formula gives the same wear, apart from rounding. |
 | `src/pitwall/replay.py` | 497 | yes | False positive | `gap`, as above. |
+
+## S8541 and S8544: package installs in the workflow (6)
+
+Found by the scan of commit `2e3b802` on 2026-12-28, in the workflow that runs the tests on GitHub. They aren't part of the 43 above.
+Pranav marked all six as Accepted.
+
+The reason is the same for all six: the workflow has read-only access to a public repo and no secrets of its own, so a bad package could
+do little there. **The risk is small but not zero:** the project job pins only its main packages, not the ones they pull in.
+
+- **S8541:** without `--only-binary :all:`, pip can run a package's setup script.
+- **S8544:** the installed versions aren't fully locked.
+
+| File | Line | Frozen | Status | Rules |
+|---|---|---|---|---|
+| `.github/workflows/tests.yml` | 33 | no | Accepted | S8541, S8544 |
+| `.github/workflows/tests.yml` | 34 | no | Accepted | S8541, S8544 |
+| `.github/workflows/tests.yml` | 52 | no | Accepted | S8541, S8544 |

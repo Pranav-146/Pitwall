@@ -35,8 +35,8 @@ file: stop and check the main file path.
 
 ## Check after it goes live
 
-Use a private browser window, so you see what a visitor sees. Pranav's reviewer did the ticked checks on the live site on
-2026-12-28. The rest are for Pranav.
+Use a private browser window, so you see what a visitor sees. All of these were done on the live site on 2026-12-28:
+the last two by Pranav, the others by Pranav's reviewer.
 
 - [x] It opens without signing in.
 - [x] It opens on the Chinese GP 2025, 50% cut: "15 of 16 drivers landed inside their 80% range. Missed: TSU (16, range 8 to 15)".
@@ -46,8 +46,8 @@ Use a private browser window, so you see what a visitor sees. Pranav's reviewer 
 - [x] **Was it a good lap to stop?** says 41 of 1,117 stops can be answered, and opens on NOR, Bahrain GP 2023, lap 37.
 - [x] **The 2025 results** says INCONCLUSIVE, with 86.8% (401 of 462) against the 86% limit.
 - [x] **Method and limits** opens, with the credits and licences.
-- [ ] It's readable on your phone, and in light and dark mode.
-- [ ] The log has no errors.
+- [x] It's readable on your phone, and in light and dark mode.
+- [x] The log has no errors.
 
 The link is in the README in three places: the screenshot, the line below it, and "Aim and status".
 
@@ -56,6 +56,11 @@ The link is in the README in three places: the screenshot, the line below it, an
 - **It goes to sleep** after 12 hours without visitors. Anyone can wake it with the button on the page. Open it yourself shortly
   before you show it to someone.
 - **A push to `main` updates the live app**, so treat every push as publishing.
+- **After a push that changes `app/charts.py` or another shared file, the app may need a reboot.** On 2026-12-28 the live site kept an
+  old copy of `charts.py` until it was rebooted. Use **Manage app > Reboot app**, then check the pages.
+- **The live site runs Python 3.14.11, not the 3.12 recommended above.** The log of the 2026-12-28 reboot shows it. All four pages were
+  opened and work, and the packages match `app/requirements.txt`, so it stays as it is. The automatic tests run on 3.12, not 3.14.
+  Changing the version would mean deleting the app and deploying it again.
 - **If it's stuck:** open **Manage app** at the bottom right, read the log, then choose **Reboot app**.
 
 ## Take it down
