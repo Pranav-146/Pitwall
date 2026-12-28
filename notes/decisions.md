@@ -770,3 +770,15 @@ and races are chosen by the audit alone. No more web searches about 2025 races.
 
 **First download, 2026-12-28:** 172 of 176 tables arrived. Four hit rate limits (HTTP 429) and left no files:
 Spain stints, Hungary pit stops, Britain results, Las Vegas pit stops. The audit wasn't started.
+
+## 2026-12-28: The 2025 audit ran once
+
+- **Downloads:** the four missing tables and the Jolpica lap times for 22 races were fetched slowly with the
+  existing loaders, with no further rate limits. All 198 files exist, none are empty, and there are no
+  `.missing` files for 2025.
+- **Attempt 1 (15:05): completed**, no network errors. Freeze check passed before and after. It isn't run again.
+- **Result: 17 usable races.** 4 quarantined (Australia, Miami, Belgium, Las Vegas), 1 wet (Britain), 2 excluded
+  by name (Monaco, Qatar). Miami was caught by the new completeness rule. No quarantine came from a pipeline
+  error.
+- Nothing was simulated or scored. The race list (`reference/holdout_2025_races.json`) isn't committed: Pranav
+  checks it first.
