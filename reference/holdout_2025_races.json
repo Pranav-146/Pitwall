@@ -1,0 +1,329 @@
+{
+ "label": "2025 holdout result",
+ "races": [
+  {
+   "year": 2025,
+   "round": 1,
+   "race": "Australian",
+   "status": "quarantined",
+   "reasons": [
+    "car 30: stint runs backwards 3-1",
+    "car 5: stint ends [1, 2, 2, 3, 3, 43] but pit stops [2, 3, 4, 33, 44]",
+    "car 30: stint ends [1, 2, 1, 2, 3, 32] but pit stops [2, 3, 4, 33]",
+    "car 87: stint ends [1, 2, 2, 3, 3, 43] but pit stops [2, 3, 4, 39, 44]"
+   ],
+   "corrections": 71,
+   "completeness": 1.0,
+   "dry": null,
+   "use": false,
+   "table_sha": null
+  },
+  {
+   "year": 2025,
+   "round": 2,
+   "race": "Chinese",
+   "status": "pass",
+   "reasons": [],
+   "corrections": 0,
+   "completeness": 1.0,
+   "dry": true,
+   "use": true,
+   "table_sha": "b9b255d1dbc7733735634f84bd11150cf7118dccc52fceabaeba11138d3a5b91"
+  },
+  {
+   "year": 2025,
+   "round": 3,
+   "race": "Japanese",
+   "status": "pass",
+   "reasons": [],
+   "corrections": 0,
+   "completeness": 1.0,
+   "dry": true,
+   "use": true,
+   "table_sha": "c15c42203c5afaf7c1a4f1fc63207304695b0f94f8008f5fc98799d57832a839"
+  },
+  {
+   "year": 2025,
+   "round": 4,
+   "race": "Bahrain",
+   "status": "pass",
+   "reasons": [],
+   "corrections": 0,
+   "completeness": 1.0,
+   "dry": true,
+   "use": true,
+   "table_sha": "3d21340f4a5e95f7012f13fd0fcebf6ee0b4b18b5b11d9c4359f612b7fcec6a9"
+  },
+  {
+   "year": 2025,
+   "round": 5,
+   "race": "Saudi Arabian",
+   "status": "corrected",
+   "reasons": [],
+   "corrections": 1,
+   "completeness": 1.0,
+   "dry": true,
+   "use": true,
+   "table_sha": "3c832ce676c55509c6b89d7e59f89f2cf6a7079a37b0293e0b2ae5ebe773f64c"
+  },
+  {
+   "year": 2025,
+   "round": 6,
+   "race": "Miami",
+   "status": "quarantined",
+   "reasons": [
+    "only 55.5% of the official car-laps have a lap row"
+   ],
+   "corrections": 0,
+   "completeness": 0.5549,
+   "dry": null,
+   "use": false,
+   "table_sha": null
+  },
+  {
+   "year": 2025,
+   "round": 7,
+   "race": "Emilia Romagna",
+   "status": "pass",
+   "reasons": [],
+   "corrections": 0,
+   "completeness": 1.0,
+   "dry": true,
+   "use": true,
+   "table_sha": "5050f8d8e52775dc4b4dfce5ed33df38cb071f8a898b877d3716078cde5c60b5"
+  },
+  {
+   "year": 2025,
+   "round": 8,
+   "race": "Monaco",
+   "status": "excluded",
+   "reasons": [
+    "every driver had to use at least three sets of tyres"
+   ],
+   "corrections": 0,
+   "completeness": null,
+   "dry": null,
+   "use": false,
+   "table_sha": null
+  },
+  {
+   "year": 2025,
+   "round": 9,
+   "race": "Spanish",
+   "status": "pass",
+   "reasons": [],
+   "corrections": 0,
+   "completeness": 1.0,
+   "dry": true,
+   "use": true,
+   "table_sha": "56b3fe7fd3cfdb35096626c48d61b052ad8731e55a31abbe745ae25b5ef90b29"
+  },
+  {
+   "year": 2025,
+   "round": 10,
+   "race": "Canadian",
+   "status": "corrected",
+   "reasons": [],
+   "corrections": 82,
+   "completeness": 1.0,
+   "dry": true,
+   "use": true,
+   "table_sha": "c2fa6875294912b80618b3e4012bb1a314a553a817293c88a80abb07d5135554"
+  },
+  {
+   "year": 2025,
+   "round": 11,
+   "race": "Austrian",
+   "status": "corrected",
+   "reasons": [],
+   "corrections": 3,
+   "completeness": 1.0,
+   "dry": true,
+   "use": true,
+   "table_sha": "c85b1ca657562a30fce1edec85dd90763e9e0e7780fb89d0dcc91cc21c92f6fd"
+  },
+  {
+   "year": 2025,
+   "round": 12,
+   "race": "British",
+   "status": "corrected",
+   "reasons": [
+    "intermediate or wet tyres used"
+   ],
+   "corrections": 2,
+   "completeness": 1.0,
+   "dry": false,
+   "use": false,
+   "table_sha": "e8e69955f7234060b208bb03a2ef5c4b8b811c5562671f4252c0681a850c550e"
+  },
+  {
+   "year": 2025,
+   "round": 13,
+   "race": "Belgian",
+   "status": "quarantined",
+   "reasons": [
+    "car 1: stint ends [1, 12] but pit stops [12]",
+    "car 4: stint ends [1, 13] but pit stops [13]",
+    "car 5: stint ends [1, 12] but pit stops [12]",
+    "car 6: stint ends [1, 13] but pit stops [13, 20]",
+    "car 10: stint ends [1, 11] but pit stops [11]",
+    "car 12: stint ends [1, 12] but pit stops [12, 30]",
+    "car 14: stint ends [1, 11] but pit stops [11, 29]",
+    "car 16: stint ends [1, 12] but pit stops [12]",
+    "car 18: stint ends [1, 12] but pit stops [12]",
+    "car 22: stint ends [1, 13] but pit stops [13]",
+    "car 23: stint ends [1, 12] but pit stops [12]",
+    "car 27: stint ends [1, 11] but pit stops [11, 32]",
+    "car 30: stint ends [1, 12] but pit stops [12]",
+    "car 31: stint ends [1, 13] but pit stops [13]",
+    "car 43: stint ends [1, 12] but pit stops [12, 28]",
+    "car 44: stint ends [1, 11] but pit stops [11]",
+    "car 55: stint ends [1, 12] but pit stops [12, 26]",
+    "car 63: stint ends [1, 12] but pit stops [12]",
+    "car 81: stint ends [1, 12] but pit stops [12]",
+    "car 87: stint ends [1, 12] but pit stops [12]"
+   ],
+   "corrections": 0,
+   "completeness": 1.0,
+   "dry": null,
+   "use": false,
+   "table_sha": null
+  },
+  {
+   "year": 2025,
+   "round": 14,
+   "race": "Hungarian",
+   "status": "pass",
+   "reasons": [],
+   "corrections": 0,
+   "completeness": 1.0,
+   "dry": true,
+   "use": true,
+   "table_sha": "efcb1b6e41f7c7d8dc50d28e7e25c2445e1311b4335cf4e58a8d08d2f7374704"
+  },
+  {
+   "year": 2025,
+   "round": 15,
+   "race": "Dutch",
+   "status": "pass",
+   "reasons": [],
+   "corrections": 0,
+   "completeness": 1.0,
+   "dry": true,
+   "use": true,
+   "table_sha": "bef567126a99c27a099a0f8dc97c40ffef72d3a5353f56bfd81e44d4a4ffdfde"
+  },
+  {
+   "year": 2025,
+   "round": 16,
+   "race": "Italian",
+   "status": "corrected",
+   "reasons": [],
+   "corrections": 1,
+   "completeness": 1.0,
+   "dry": true,
+   "use": true,
+   "table_sha": "3e939b54f654477d3d8057545ecb4d7b1830f5c3d0ed2aa7d237761b4f24e868"
+  },
+  {
+   "year": 2025,
+   "round": 17,
+   "race": "Azerbaijan",
+   "status": "corrected",
+   "reasons": [],
+   "corrections": 1,
+   "completeness": 1.0,
+   "dry": true,
+   "use": true,
+   "table_sha": "45f7b5476fd357de5569f736b95e08e708a81f0d5393a6bb143098f755a865fc"
+  },
+  {
+   "year": 2025,
+   "round": 18,
+   "race": "Singapore",
+   "status": "pass",
+   "reasons": [],
+   "corrections": 0,
+   "completeness": 1.0,
+   "dry": true,
+   "use": true,
+   "table_sha": "5fef05ecba8cc877a351476cfd1c5c4296553c88299102c43c280b76c0cc3504"
+  },
+  {
+   "year": 2025,
+   "round": 19,
+   "race": "United States",
+   "status": "pass",
+   "reasons": [],
+   "corrections": 0,
+   "completeness": 1.0,
+   "dry": true,
+   "use": true,
+   "table_sha": "c9c856a06b54b4c4549ad469c66eb0cb66c64cce8ff67e2522ae844f712f2d0d"
+  },
+  {
+   "year": 2025,
+   "round": 20,
+   "race": "Mexico City",
+   "status": "pass",
+   "reasons": [],
+   "corrections": 0,
+   "completeness": 1.0,
+   "dry": true,
+   "use": true,
+   "table_sha": "528ce12e7265946fe3e8dec3096985fd9c924a960b6a747b37e450386a5c1ef2"
+  },
+  {
+   "year": 2025,
+   "round": 21,
+   "race": "São Paulo",
+   "status": "corrected",
+   "reasons": [],
+   "corrections": 1,
+   "completeness": 1.0,
+   "dry": true,
+   "use": true,
+   "table_sha": "8da8469d11befacea6b72c60c987f975751b9c3dd4c21f89858dee33b91ab1a0"
+  },
+  {
+   "year": 2025,
+   "round": 22,
+   "race": "Las Vegas",
+   "status": "quarantined",
+   "reasons": [
+    "car 63: stint ends [17, 18] but pit stops [17]"
+   ],
+   "corrections": 1,
+   "completeness": 1.0,
+   "dry": null,
+   "use": false,
+   "table_sha": null
+  },
+  {
+   "year": 2025,
+   "round": 23,
+   "race": "Qatar",
+   "status": "excluded",
+   "reasons": [
+    "25-lap limit per set of tyres"
+   ],
+   "corrections": 0,
+   "completeness": null,
+   "dry": null,
+   "use": false,
+   "table_sha": null
+  },
+  {
+   "year": 2025,
+   "round": 24,
+   "race": "Abu Dhabi",
+   "status": "pass",
+   "reasons": [],
+   "corrections": 0,
+   "completeness": 1.0,
+   "dry": true,
+   "use": true,
+   "table_sha": "d05dfd67d1b118d4a5c54694857f6f4c20315cddde275963f084c37bb5770bb5"
+  }
+ ]
+}
