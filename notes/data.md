@@ -155,3 +155,21 @@ Driver compound sequences, Pirelli post-race releases against `load_model_laps`:
 Watch out when searching: Pirelli reuses headline wording across years, and 3 of the first 10
 search hits were 2026 pages. Check the page date. C-numbers are only comparable within 2023-24,
 because 2023's C1 is a new, softer compound (the old C1 became C0).
+
+## Pirelli allocation for 2025 (collected 2026-12-28)
+
+22 rows, every round except Monaco (8) and Qatar (23). Each comes from a Pirelli announcement on
+press.pirelli.com and was checked against formula1.com's own pre-race page ("What tyres will the teams
+and drivers have for the 2025 ... Grand Prix?"). All 22 agree. No row comes from a race report.
+
+| Pirelli announcement | Date | Races |
+|---|---|---|
+| 2025-compounds-something-new-for-jeddah | 5 Mar 2025 | Australia, China, Japan, Bahrain, Saudi Arabia |
+| pirelli-on-the-soft-side-for-miami-and-imola | 9 Apr 2025 | Miami, Emilia Romagna |
+| from-monaco-to-montreal-all-the-compounds-in-play | 12 May 2025 | Spain, Canada |
+| both-new-and-familiar-for-spielberg-to-budapest | 30 May 2025 | Austria, Britain, Belgium, Hungary |
+| changes-and-status-quo-when-it-comes-to-compound-choices-for-the-rest-of-the-season0 | 1 Aug 2025 | Netherlands to Abu Dhabi |
+
+- C6 is the soft at Emilia Romagna, Canada and Azerbaijan.
+- Three races skip a compound: Belgium and the United States (C1/C3/C4), Mexico City (C2/C4/C5).
+- A page giving C1/C2/C3 for Silverstone is the 2024 announcement (4 Jun 2024), not a disagreement.
