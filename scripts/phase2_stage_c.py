@@ -9,6 +9,8 @@ runs once and saves its output, so --report only rebuilds the text.
             50-65% and before 25% reported as information).
 --sanity:   every eligible stop, base + required settings + fuel-only.
 --examples: three worked examples chosen by the rule in phase2_stage_c.md section 8.
+--examples-filtered: the example rule on the stops left by the 2026-12-28 eligibility rule. Only
+            stops without a saved example are simulated; saved to a new file.
 --report:   notes/phase2_stage_c_result.md from the saved outputs.
 Training races only (corrected table). Each step refuses to start if an earlier one failed.
 """
@@ -37,7 +39,8 @@ from pitwall.laptable import load_lap_table  # noqa: E402
 
 warnings.filterwarnings("ignore")
 DATA = REPO_ROOT / "data" / "processed"
-OUT = {k: DATA / f"phase2_stage_c_{k}.pkl" for k in ("recheck1", "recheck2", "undercut", "sanity", "examples")}
+OUT = {k: DATA / f"phase2_stage_c_{k}.pkl" for k in ("recheck1", "recheck2", "undercut", "sanity", "examples",
+                                                            "examples_filtered")}
 REPORT = REPO_ROOT / "notes" / "phase2_stage_c_result.md"
 RUNS = 1000
 GAP50_RECHECK = (0.42, 0.60)  # set after seeing stage B's 0.581 (decisions.md); 2025 keeps 0.42-0.58
@@ -381,6 +384,16 @@ def sanity():
     return {"stops": d, "share_a": float((d["Verdict"] == "a").mean())}
 
 
+def filtered_sanity():
+    """The saved sanity results with the 2026-12-28 eligibility rule applied: (all saved stops with
+    a CutShort column, the eligible ones). Reads the saved file only; nothing is rerun."""
+    s = state()
+    d = pickle.loads(OUT["sanity"].read_bytes())["stops"].copy()
+    held = {r: s["table"][s["table"]["RaceId"] == r] for r in d["RaceId"].unique()}
+    d["CutShort"] = [sg.cut_short(held[x.RaceId], x.Car, x.Cut, s["timelines"][x.RaceId]) for x in d.itertuples()]
+    return d, d[d["CutShort"].isna()].reset_index(drop=True)
+
+
 def pick_examples(d):
     """Section 8: one stop per verdict class, the median base best gain within the class
     (lower middle; ties by race, then car). An empty class is filled from c, then b."""
@@ -408,6 +421,32 @@ def examples():
         stop = stops.loc[(row["RaceId"], row["Car"], row["InLap"])]
         stop = {"RaceId": row["RaceId"], "Car": row["Car"], "InLap": row["InLap"], **stop.to_dict()}
         out.append((kind, compare_stop(stop, keep_rows=True)))
+    return out
+
+
+def examples_filtered():
+    """The committed example rule on the eligible stops. An example already simulated for the same
+    stop and class is reused as saved; only the others run."""
+    require("recheck1", "recheck2", "undercut", "sanity", "examples")
+    _, kept = filtered_sanity()
+    if (kept["Verdict"] == "a").mean() > SANITY_STOP_SHARE:
+        sys.exit("filtered sanity results trigger the 25% stop rule")
+    stops = eligible_stops().set_index(["RaceId", "Car", "InLap"])
+    key = ["RaceId", "Car", "InLap"]
+    assert set(stops.index) == set(kept[key].itertuples(index=False, name=None)), "eligible_stops and the filter differ"
+    saved = {(k, e["RaceId"], e["Car"], e["InLap"]): e for k, e in pickle.loads(OUT["examples"].read_bytes())}
+    pool = sg.answer_pool(kept, pickle.loads(OUT["undercut"].read_bytes())["pass"])
+    out = []
+    for kind, row in pick_examples(pool):
+        at = (row["RaceId"], row["Car"], row["InLap"])
+        if (kind, *at) in saved:
+            print(kind, row["Driver"], at, "reused as saved", flush=True)
+            out.append((kind, saved[(kind, *at)], False))
+            continue
+        print(kind, row["Driver"], at, "simulated", flush=True)
+        ex = compare_stop({**dict(zip(key, at)), **stops.loc[at].to_dict()}, keep_rows=True)
+        assert (ex["Verdict"], ex["Lap"], ex["BestGain"]) == (row["Verdict"], row["Lap"], row["BestGain"]), "example differs from the sanity run"
+        out.append((kind, ex, True))
     return out
 
 
@@ -475,53 +514,23 @@ def report():
                   f"**Undercut check: {'PASS' if u['pass'] else 'FAIL'}.**", ""]
     if OUT["sanity"].exists():
         s = pickle.loads(OUT["sanity"].read_bytes())
-        d = s["stops"]
-        d["Shift"] = d["Best"] - d["InLap"]
-        share = d["Verdict"].value_counts(normalize=True)
-        lines += ["## Sanity check: every eligible stop", "",
-                  f"- {len(d)} stops in {d.RaceId.nunique()} races, {d.Options.mean():.1f} options each on average.",
-                  f"- Verdicts: a {share.get('a', 0):.1%} (of which SC-only {d[d.Verdict == 'a'].SCOnly.mean() if (d.Verdict == 'a').any() else 0:.0%}), "
-                  f"b {share.get('b', 0):.1%}, c {share.get('c', 0):.1%}. Stop rule: a > 25%: "
-                  f"{'TRIGGERED' if s['share_a'] > SANITY_STOP_SHARE else 'not triggered'}.",
-                  f"- Best shift (best base option minus actual lap): mean {d.Shift.mean():+.2f} laps, median "
-                  f"{d.Shift.median():+.1f}; best base gain median {d.BestGain.median():.2f}s, mean {d.BestGain.mean():.2f}s.",
-                  f"- Clearly better lap in the base case alone: {(d.Changes.map(lambda c: len(c['base']) > 0)).mean():.1%}; "
-                  f"under fuel-only: {(d.FuelClear.map(len) > 0).mean():.1%}.",
-                  "- Pranav's tyre-only check for comparison (756 stops, no traffic, no cut range): median gain 0.4s, "
-                  "mean best shift +1.3 laps, 12% with one lap at least 1s better in all seven settings.", ""]
-        for label, col in (("Clear air", "ClearAir"), ("More than 8 simulated laps before the stop", "Late")):
-            for flag, g in d.groupby(col):
-                sh = g["Verdict"].value_counts(normalize=True)
-                lines.append(f"- {label} {'yes' if flag else 'no'} ({len(g)} stops): a {sh.get('a', 0):.1%}, "
-                             f"b {sh.get('b', 0):.1%}, c {sh.get('c', 0):.1%}; best shift mean {g.Shift.mean():+.2f} "
-                             f"laps, median {g.Shift.median():+.1f}.")
-        lines.append("")
-        for label, g in (("All 586", d), ("Clear air (answers allowed)", d[d.ClearAir])):
-            a = g[g.Verdict == "a"]
-            later, earlier = (a.Lap > a.InLap).sum(), (a.Lap < a.InLap).sum()
-            changed = (g.Verdict != g.VerdictTime).sum()
-            lines.append(f"- {label}: {len(a)} 'lap X would have been better' ({len(a) / len(g):.1%}): X later "
-                         f"{later} ({later / len(g):.1%} of stops), earlier {earlier} ({earlier / len(g):.1%}). Verdict "
-                         f"changes with P(faster finish time) alone: {changed} of {len(g)}.")
-        ca = d[d.ClearAir]
-        lines += [f"- Clear-air stops with lapped traffic nearby (a car on another lap within 3s, not checked; the "
-                  f"simulator doesn't model lapped traffic): {int(ca.LappedNear.sum())} of {len(ca)}.", ""]
-        by = d.groupby("Pair").agg(Stops=("Verdict", "size"), A=("Verdict", lambda v: (v == "a").mean()),
-                                   B=("Verdict", lambda v: (v == "b").mean()), C=("Verdict", lambda v: (v == "c").mean()),
-                                   MeanShift=("Shift", "mean"), MedianGain=("BestGain", "median"))
-        lines += ["By compound pair:", "", pc.plain(by.round(3)), ""]
-        req = ["base", *sg.REQUIRED]
-        flip = pd.DataFrame({k: d.Changes.map(lambda c: len(c[k]) > 0) for k in req}).mean()
-        lines += ["Share of stops with a clearly better lap, by setting:", "",
-                  "| " + " | ".join(req) + " |", "|" + "---|" * len(req),
-                  "| " + " | ".join(f"{flip[k]:.1%}" for k in req) + " |", ""]
-    if OUT["examples"].exists():
-        lines += ["## Worked examples (rule fixed before the sanity run)", ""]
-        for kind, ex in pickle.loads(OUT["examples"].read_bytes()):
+        both, kept = filtered_sanity()
+        lines += sanity_filtered_lines(both, kept)
+        lines += sanity_lines(s["stops"].copy(), "## Original sanity check: all 586 stops (before the 2026-12-28 rule)", s["share_a"])
+    if OUT["examples_filtered"].exists():
+        old = pickle.loads(OUT["examples"].read_bytes())
+        new = pickle.loads(OUT["examples_filtered"].read_bytes())
+        used = {(e["RaceId"], e["Car"], e["InLap"]) for _, e, _ in new}
+        shown = ([(k, e, "") for k, e, _ in new]
+                 + [(k, e, "INVALID COMPARISON, kept for the log, not an answer: the replay stops at a red flag, so "
+                           "the rest of the race never counts.") for k, e in old
+                    if (e["RaceId"], e["Car"], e["InLap"]) not in used])
+        lines += ["## Worked examples (rule fixed before the sanity run, applied to the eligible clear-air stops)", ""]
+        for kind, ex, note in shown:
             rows = ex["Rows"]
             base = rows[rows.Setting == "base"].set_index("Lap")
             lines += [f"### {ex['Driver']} ({ex['Car']}), race {ex['RaceId']}, stop on lap {ex['InLap']} "
-                      f"({ex['Pair']}), class {kind}", "",
+                      f"({ex['Pair']}), class {kind}" + (" (INVALID)" if note else ""), "", *([f"**{note}**", ""] if note else []),
                       f"Cut lap {ex['Cut']} of {ex['Total']}. Verdict: **{verdict_text(ex)}**. Best green-flag option: "
                       f"lap {ex['BestGreen']}." + (" The cut is the 50% lap, so the traffic before the stop is "
                                                    "simulated too." if ex["Late"] else "")
@@ -545,6 +554,68 @@ def report():
     print("\n".join(lines))
 
 
+def sanity_lines(d, heading, share_a):
+    """Every breakdown of the sanity check for one set of stops."""
+    d["Shift"] = d["Best"] - d["InLap"]
+    share = d["Verdict"].value_counts(normalize=True)
+    lines = [heading, "",
+              f"- {len(d)} stops in {d.RaceId.nunique()} races, {d.Options.mean():.1f} options each on average.",
+              f"- Verdicts: a {share.get('a', 0):.1%} (of which SC-only {d[d.Verdict == 'a'].SCOnly.mean() if (d.Verdict == 'a').any() else 0:.0%}), "
+              f"b {share.get('b', 0):.1%}, c {share.get('c', 0):.1%}. Stop rule: a > 25%: "
+              f"{'TRIGGERED' if share_a > SANITY_STOP_SHARE else 'not triggered'}.",
+              f"- Best shift (best base option minus actual lap): mean {d.Shift.mean():+.2f} laps, median "
+              f"{d.Shift.median():+.1f}; best base gain median {d.BestGain.median():.2f}s, mean {d.BestGain.mean():.2f}s.",
+              f"- Clearly better lap in the base case alone: {(d.Changes.map(lambda c: len(c['base']) > 0)).mean():.1%}; "
+              f"under fuel-only: {(d.FuelClear.map(len) > 0).mean():.1%}.",
+              "- Pranav's tyre-only check for comparison (756 stops, no traffic, no cut range): median gain 0.4s, "
+              "mean best shift +1.3 laps, 12% with one lap at least 1s better in all seven settings.", ""]
+    for label, col in (("Clear air", "ClearAir"), ("More than 8 simulated laps before the stop", "Late")):
+        for flag, g in d.groupby(col):
+            sh = g["Verdict"].value_counts(normalize=True)
+            lines.append(f"- {label} {'yes' if flag else 'no'} ({len(g)} stops): a {sh.get('a', 0):.1%}, "
+                         f"b {sh.get('b', 0):.1%}, c {sh.get('c', 0):.1%}; best shift mean {g.Shift.mean():+.2f} "
+                         f"laps, median {g.Shift.median():+.1f}.")
+    lines.append("")
+    for label, g in ((f"All {len(d)}", d), ("Clear air (answers allowed)", d[d.ClearAir])):
+        a = g[g.Verdict == "a"]
+        later, earlier = (a.Lap > a.InLap).sum(), (a.Lap < a.InLap).sum()
+        changed = (g.Verdict != g.VerdictTime).sum()
+        lines.append(f"- {label}: {len(a)} 'lap X would have been better' ({len(a) / len(g):.1%}): X later "
+                     f"{later} ({later / len(g):.1%} of stops), earlier {earlier} ({earlier / len(g):.1%}). Verdict "
+                     f"changes with P(faster finish time) alone: {changed} of {len(g)}.")
+    ca = d[d.ClearAir]
+    lines += [f"- Clear-air stops with lapped traffic nearby (a car on another lap within 3s, not checked; the "
+              f"simulator doesn't model lapped traffic): {int(ca.LappedNear.sum())} of {len(ca)}.", ""]
+    by = d.groupby("Pair").agg(Stops=("Verdict", "size"), A=("Verdict", lambda v: (v == "a").mean()),
+                               B=("Verdict", lambda v: (v == "b").mean()), C=("Verdict", lambda v: (v == "c").mean()),
+                               MeanShift=("Shift", "mean"), MedianGain=("BestGain", "median"))
+    lines += ["By compound pair:", "", pc.plain(by.round(3)), ""]
+    req = ["base", *sg.REQUIRED]
+    flip = pd.DataFrame({k: d.Changes.map(lambda c: len(c[k]) > 0) for k in req}).mean()
+    lines += ["Share of stops with a clearly better lap, by setting:", "",
+              "| " + " | ".join(req) + " |", "|" + "---|" * len(req),
+              "| " + " | ".join(f"{flip[k]:.1%}" for k in req) + " |", ""]
+    return lines
+
+
+def sanity_filtered_lines(both, kept):
+    out = both[both["CutShort"].notna()]
+    lines = ["## Sanity check on stops that run to the real finish (official, 2026-12-28)", "",
+             "Saved results filtered, not rerun. Both exclusions were added after seeing the sanity results, because "
+             "the comparisons were invalid (decisions.md, 2026-12-28).", "",
+             "| Stops | n | a | b | c |", "|---|---|---|---|---|"]
+    groups = [("Original", both), ("Excluded: red flag after the cut", out[out.CutShort == "red flag"]),
+              ("Excluded: not running at the end", out[out.CutShort == "not running at the end"]), ("**Eligible**", kept),
+              ("Original, clear air", both[both.ClearAir]), ("**Eligible, clear air**", kept[kept.ClearAir])]
+    for name, g in groups:
+        n = g["Verdict"].value_counts()
+        lines.append(f"| {name} | {len(g)} | " + " | ".join(f"{n.get(k, 0)} ({n.get(k, 0) / len(g):.1%})" for k in "abc") + " |")
+    gone = out[out.CutShort == "not running at the end"].sort_values(["RaceId", "Car", "InLap"])
+    lines += ["", "Excluded because the car wasn't running at the end: "
+              + ", ".join(f"{x.Driver} {x.RaceId} lap {x.InLap} ({x.Verdict})" for x in gone.itertuples()) + ".", ""]
+    return lines + sanity_lines(kept.copy(), "### Breakdowns, eligible stops", (kept["Verdict"] == "a").mean())
+
+
 def verdict_text(ex):
     if ex["Verdict"] == "a":
         return (f"lap {ex['Lap']} would have been better"
@@ -559,7 +630,8 @@ def verdict_text(ex):
 
 def main():
     steps = {"--recheck1": ("recheck1", recheck1), "--recheck2": ("recheck2", recheck2),
-             "--undercut": ("undercut", undercut), "--sanity": ("sanity", sanity), "--examples": ("examples", examples)}
+             "--undercut": ("undercut", undercut), "--sanity": ("sanity", sanity), "--examples": ("examples", examples),
+             "--examples-filtered": ("examples_filtered", examples_filtered)}
     for flag, (step, fn) in steps.items():
         if flag in sys.argv:
             run_once(step, fn)
