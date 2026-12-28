@@ -1,19 +1,37 @@
 # Pitwall
 
-Data-driven F1 race strategy simulator. It aims to answer "was pitting on lap 22 optimal?",
-"would the undercut have worked?" and "1-stop or 2-stop?" on real timing data, checked
-against real races. So far it can answer only part of the first question
-([what it can and can't answer](#what-it-can-and-cant-answer)).
+Pitwall replays real F1 races 1,000 times from a chosen lap and shows where each car could have finished, next to where it
+really finished.
 
-**Where it stands: the simulator is not confirmed on 2025.** On 16 unseen races, its 80% ranges
-for finish gaps were slightly too wide (they held 86.8% of the real gaps, against a limit of 86%).
-It did beat a single replay, and carrying the order and gaps forward, on both positions and
-finish gaps. This is **hindsight mode**: it's given the real stops and safety cars, so it is not a
-race forecast.
+![The replay page: simulated finishing ranges for the 2025 Chinese GP, with each driver's real result marked](figures/dashboard_replay.png)
 
-Phases 0 (data loading, audit, cleaning, train/test split), 1 (tyre degradation model) and 2 (Monte
-Carlo race simulator) are done. Phase 3 (a [dashboard](#dashboard)) runs locally and isn't published yet. See [RESULTS.md](RESULTS.md) for every metric and
-[notes/](notes/) for data quirks and decisions.
+**Live dashboard:** not published yet. Until then, [run it locally](#dashboard).
+
+**What was built**
+- **Audited data** for the 2023-25 seasons, with every pit stop checked against a second source.
+- **A tyre model** that separates tyre wear from fuel burn.
+- **A race simulator** that runs each race 1,000 times, with traffic, passing, safety cars and retirements.
+- **A one-time test on 2025:** the simulator and the scoring rules were frozen first, then scored once.
+
+**Key results, on 16 unseen races from 2025**
+- **Position error was 30% lower** than a single replay (one simulated race with no randomness), and better in 15 of 16 races.
+- **Finish-gap error was 29% lower** (8.9 s against 12.6 s), and better in 14 of 16.
+- **But the simulator is not confirmed on 2025. The overall result is INCONCLUSIVE:** its 80% ranges for finish gaps
+  were slightly too wide. They held 86.8% of the real gaps, against a limit of 86%.
+- **This is hindsight, not a forecast.** The simulator is given the real pit stops and safety cars.
+
+More detail: [the 2025 test](#phase-2-the-2025-holdout) · [what it can and can't answer](#what-it-can-and-cant-answer) ·
+[every metric](RESULTS.md) · [decisions and data notes](notes/)
+
+---
+
+## Aim and status
+
+Pitwall aims to answer "was pitting on lap 22 optimal?", "would the undercut have worked?" and "1-stop or 2-stop?" on real
+timing data, checked against real races. So far it can answer only part of the first question.
+
+Phases 0 (data loading, audit, cleaning, train/test split), 1 (tyre degradation model) and 2 (Monte Carlo race simulator) are
+done. Phase 3 (a [dashboard](#dashboard)) runs locally and isn't published yet.
 
 ## Phase 1: tyre degradation model
 
@@ -112,7 +130,7 @@ order and gaps at the cut carried forward, and each car's recent median lap ("pa
   (only 61% of race-cuts inside the 80% range), so track-position answers are still rough.
 - Without the traffic correction, the replay didn't beat pace-only on finish gap error
   (13.9s vs 14.8s, 1.8 SE).
-- These are cross-validated scores on training races (each race replayed with everything
+- These scores are on training races (each race replayed with everything
   fitted without it), reached after several logged attempts (stage A, its fix, A2, its fix),
   so they are not a clean out-of-sample result. The 2025 holdout above is
   the check on unseen races.
@@ -203,8 +221,10 @@ small files in `app/data/`. Nothing is simulated or downloaded, and it doesn't n
 python -m venv .venv-app
 .venv-app/Scripts/python -m pip install -r app/requirements-dev.txt
 .venv-app/Scripts/python -m streamlit run app/streamlit_app.py --server.address localhost
-.venv-app/Scripts/python -m pytest app/tests
+.venv-app/Scripts/python -m pytest app/tests -n 8
 ```
+
+A link can open a chosen race and cut: `?race=202502&cut=50` is the 2025 Chinese GP from half distance.
 
 `scripts/build_app_data.py` rebuilds the files from the saved runs and checks them.
 
