@@ -750,3 +750,23 @@ Full text in `notes/phase2_stage_c.md`; fixed now and not changed after the firs
 - **Frozen:** model, code, settings and library versions in `reference/holdout_2025_frozen.json`. The model file is
   local only (`data/processed/holdout_2025_frozen.pkl`). Any later code change under `src/pitwall/` makes the script
   refuse, and needs a new freeze before the race list exists.
+
+## 2026-12-28: 2025 audit approved (scoring not); 2025 information seen by accident
+
+**Pranav approved** the holdout protocol, including the 95% lap-completeness rule, for collecting the 2025
+inputs and running the audit once. Scoring needs a separate approval
+(`reference/holdout_2025_approved.txt`).
+
+**Seen by accident while collecting the Pirelli allocation:** only announcements and pre-race pages were
+opened, but the web search tool also returned summaries and headlines. They showed:
+- the winners in China, Miami and São Paulo, and some podium places;
+- some starting tyres in China, Miami and São Paulo;
+- that every driver in Baku made one stop and didn't use the C6 in the race;
+- brief comments on how the tyres behaved or were used in the Singapore, Austin, Miami and Silverstone weekends.
+
+**Effect: none.** The model, rules, code and settings were already frozen and committed (`befd2b9`), and the
+freeze check has passed since. Nothing seen was used: the allocation rows come only from the official pages,
+and races are chosen by the audit alone. No more web searches about 2025 races.
+
+**First download, 2026-12-28:** 172 of 176 tables arrived. Four hit rate limits (HTTP 429) and left no files:
+Spain stints, Hungary pit stops, Britain results, Las Vegas pit stops. The audit wasn't started.
