@@ -839,3 +839,9 @@ gains.
 
 **Stage 3:** tighter page layout, full race names, links that open a race and cut, a new README top, `notes/publishing.md` and
 `notes/demo_video.md`. App tests run in parallel. No result, frozen file or data file changed.
+
+## 2026-12-28: dashboard published
+
+The dashboard is live at https://pitwall-replay.streamlit.app, on Streamlit Community Cloud. It runs from `main`, so
+every push updates it. Pranav's reviewer tested the live site. The phone, light/dark and log checks are still to do
+(`notes/publishing.md`).

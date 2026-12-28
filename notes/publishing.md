@@ -1,5 +1,7 @@
 # Publishing the dashboard on Streamlit Community Cloud
 
+**Live since 2026-12-28:** https://pitwall-replay.streamlit.app
+
 Steps from the [Streamlit docs](https://docs.streamlit.io/deploy/streamlit-community-cloud), read on 2026-12-28. Button names may
 have changed since. Pranav does the sign-in and the publishing.
 
@@ -20,7 +22,7 @@ have changed since. Pranav does the sign-in and the publishing.
    | Repository | `Pranav-146/Pitwall` |
    | Branch | `main` |
    | Main file path | `app/streamlit_app.py` |
-   | App URL | your choice, for example `pitwall-replay` if it's free |
+   | App URL | `pitwall-replay` |
 
 4. Open **Advanced settings**:
    - **Python version: 3.12.** Check it now: changing it later means deleting the app and deploying again.
@@ -33,20 +35,21 @@ file: stop and check the main file path.
 
 ## Check after it goes live
 
-Use a private browser window, so you see what a visitor sees. `YOUR-APP` is the address you chose.
+Use a private browser window, so you see what a visitor sees. Pranav's reviewer did the ticked checks on the live site on
+2026-12-28. The rest are for Pranav.
 
-- [ ] It opens without signing in.
-- [ ] It opens on the Chinese GP 2025, 50% cut: "15 of 16 drivers landed inside their 80% range. Missed: TSU (16, range 8 to 15)".
-- [ ] Both notes are above the chart: "Not confirmed on 2025" and "Hindsight mode".
-- [ ] `https://YOUR-APP.streamlit.app/?race=202301&cut=25` opens the Bahrain GP 2023 at the 25% cut.
-- [ ] `https://YOUR-APP.streamlit.app/?race=zzz&cut=9` opens the Chinese GP 2025 with no error.
-- [ ] **Was it a good lap to stop?** says 41 of 1,117 stops can be answered, and opens on NOR, Bahrain GP 2023, lap 37.
-- [ ] **The 2025 results** says INCONCLUSIVE, with 86.8% (401 of 462) against the 86% limit.
-- [ ] **Method and limits** opens, with the credits and licences.
+- [x] It opens without signing in.
+- [x] It opens on the Chinese GP 2025, 50% cut: "15 of 16 drivers landed inside their 80% range. Missed: TSU (16, range 8 to 15)".
+- [x] Both notes are above the chart: "Not confirmed on 2025" and "Hindsight mode".
+- [x] `https://pitwall-replay.streamlit.app/?race=202301&cut=25` opens the Bahrain GP 2023 at the 25% cut.
+- [x] `https://pitwall-replay.streamlit.app/?race=zzz&cut=9` opens the Chinese GP 2025 with no error.
+- [x] **Was it a good lap to stop?** says 41 of 1,117 stops can be answered, and opens on NOR, Bahrain GP 2023, lap 37.
+- [x] **The 2025 results** says INCONCLUSIVE, with 86.8% (401 of 462) against the 86% limit.
+- [x] **Method and limits** opens, with the credits and licences.
 - [ ] It's readable on your phone, and in light and dark mode.
 - [ ] The log has no errors.
 
-Then put the link in the README, in place of "not published yet" (it's there twice: at the top and in "Aim and status").
+The link is in the README in three places: the screenshot, the line below it, and "Aim and status".
 
 ## Good to know
 

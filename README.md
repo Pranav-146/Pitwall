@@ -3,9 +3,10 @@
 Pitwall replays real F1 races 1,000 times from a chosen lap and shows where each car could have finished, next to where it
 really finished.
 
-![The replay page: simulated finishing ranges for the 2025 Chinese GP, with each driver's real result marked](figures/dashboard_replay.png)
+[![The replay page: simulated finishing ranges for the 2025 Chinese GP, with each driver's real result marked](figures/dashboard_replay.png)](https://pitwall-replay.streamlit.app)
 
-**Live dashboard:** not published yet. Until then, [run it locally](#dashboard).
+**Live dashboard:** [pitwall-replay.streamlit.app](https://pitwall-replay.streamlit.app), or [run it locally](#dashboard).
+If the site is asleep, press the wake-up button and give it a moment.
 
 **What was built**
 - **Audited data** for the 2023-25 seasons, with every pit stop checked against a second source.
@@ -31,7 +32,8 @@ Pitwall aims to answer "was pitting on lap 22 optimal?", "would the undercut hav
 timing data, checked against real races. So far it can answer only part of the first question.
 
 Phases 0 (data loading, audit, cleaning, train/test split), 1 (tyre degradation model) and 2 (Monte Carlo race simulator) are
-done. Phase 3 (a [dashboard](#dashboard)) runs locally and isn't published yet.
+done. Phase 3 (a [dashboard](#dashboard)) is live at
+[pitwall-replay.streamlit.app](https://pitwall-replay.streamlit.app).
 
 ## Phase 1: tyre degradation model
 
